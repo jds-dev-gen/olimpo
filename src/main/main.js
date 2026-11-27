@@ -437,8 +437,14 @@ function setupIPC() {
     const S = store.get();
     if (S.definicoes.imagensContinuar === false) return {};
     const out = {};
-    const precisaJanelas = itens.some(c => c.tipo === 'mac' || (c.tipo === 'zeus' && zeusApp()));
-    const janelas = precisaJanelas ? await imagens.janelas() : new Map();
+    if (P.isMac) out._gravacao = imagens.estado();   // a interface avisa quando falta a autorização
+    // as apps cujas janelas interessam (para a captura do Mac só tirar essas)
+    const quero = new Set();
+    for (const c of itens) {
+      if (c.tipo === 'zeus' && zeusApp()) quero.add('Zeus');
+      else if (c.tipo === 'mac') { const inst = apps.installed().find(x => x.id === (c.alvo || {}).mac); quero.add(inst ? inst.nome : c.app); if (c.app) quero.add(c.app); }
+    }
+    const janelas = quero.size ? await imagens.janelas(quero) : new Map();
     const vista = async key => {
       const v = web.views.get(key);
       if (!v || v.webContents.isDestroyed()) return web.ultimaImagem(key);

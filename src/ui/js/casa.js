@@ -249,6 +249,16 @@
     });
     // imagens do que está a acontecer em cada app (chegam depois)
     O.api.call('continuar:imagens', list).then(imgs => {
+      // sem a Gravação do ecrã, as apps do Mac ficam sem imagem: um aviso discreto com o botão para autorizar
+      const band = fila.closest('.continuar-band');
+      const temMac = list.some(c => c.tipo === 'mac' || c.tipo === 'zeus');
+      let av = band && O.$('.aviso-grav', band);
+      if (band && imgs._gravacao && imgs._gravacao !== 'granted' && temMac) {
+        if (!av) {
+          band.querySelector('.rotulo').insertAdjacentHTML('beforeend', `<span class="aviso-grav">Para veres o que está em cada app, o Mac precisa da autorização de Gravação do ecrã. <button type="button" class="ligacao" data-autorizar-grav>Autorizar…</button></span>`);
+          O.$('[data-autorizar-grav]', band).onclick = async () => { const r = await O.api.call('sistema:gravacao', true); O.toast(r.ok ? 'Autorizado.' : 'Ativa o Olimpo em Gravação do ecrã (ou remove-o com − e volta a acrescentá-lo) e depois fecha e reabre o Olimpo.'); };
+        }
+      } else if (av) av.remove();
       list.forEach((c, i) => {
         const el = O.$(`[data-cont="${i}"]`, fila);
         if (el && imgs[c.id]) { el.classList.add('com-imagem'); el.style.setProperty('--img', `url("${imgs[c.id]}")`); }

@@ -448,6 +448,10 @@ body.com-barra #paineis, body.com-barra #ficheiros { bottom: 128px; }
 .exp-selacoes[hidden] { display: none; }
 .migalhas [data-partilhar] { display: inline-flex; align-items: center; gap: 6px; }
 
+/* aviso no Continuar quando falta a Gravação do ecrã */
+.aviso-grav { margin-left: 14px; font: 400 12px var(--corpo); letter-spacing: 0; text-transform: none; color: var(--aviso); }
+.aviso-grav .ligacao { background: none; border: 0; padding: 0; margin-left: 4px; color: var(--acento); font: inherit; text-decoration: underline; cursor: pointer; }
+
 /* visor de documentos */
 #visor { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: rgba(4,6,10,.82); backdrop-filter: blur(22px) saturate(140%); animation: olFade .18s ease both; }
 .vs-cab { height: 68px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 22px; border-bottom: 1px solid rgba(255,255,255,.08); }
