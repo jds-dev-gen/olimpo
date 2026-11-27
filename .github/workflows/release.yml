@@ -57,7 +57,30 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - name: Empacotar e assinar (ad-hoc)
+      # Assinatura própria e fixa (segredos OLIMPO_CERT_P12, em base64, e OLIMPO_CERT_SENHA).
+      # Sem os segredos, a app fica com assinatura ad-hoc, como antes.
+      - name: Preparar a assinatura fixa
+        env:
+          CERT_P12: ${{ secrets.OLIMPO_CERT_P12 }}
+          CERT_SENHA: ${{ secrets.OLIMPO_CERT_SENHA }}
+        run: |
+          if [ -z "$CERT_P12" ]; then echo "::warning::Sem o segredo OLIMPO_CERT_P12: assinatura ad-hoc."; exit 0; fi
+          KC="$RUNNER_TEMP/olimpo.keychain-db"
+          KCP=$(openssl rand -hex 16)
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/olimpo.p12"
+          security create-keychain -p "$KCP" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCP" "$KC"
+          security import "$RUNNER_TEMP/olimpo.p12" -k "$KC" -P "$CERT_SENHA" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/olimpo.p12"
+          ID=$(security find-certificate -c "Olimpo (assinatura propria)" -Z "$KC" | awk '/SHA-1/ {print $NF; exit}')
+          if [ -z "$ID" ]; then echo "::error::Não encontrei o certificado no porta-chaves."; exit 1; fi
+          echo "Certificado: $ID"
+          echo "OLIMPO_IDENTIDADE=$ID" >> "$GITHUB_ENV"
+          echo "OLIMPO_PORTA_CHAVES=$KC" >> "$GITHUB_ENV"
+      - name: Empacotar e assinar
         run: |
           node package-mac.js arm64
           node package-mac.js x64

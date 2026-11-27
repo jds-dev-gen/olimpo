@@ -1,7 +1,12 @@
 /*
  * Empacota o Olimpo para macOS (Apple Silicon e Intel).
  * Uso: node package-mac.js [arm64|x64|all]
- * Resultado: out/Olimpo-darwin-<arq>/Olimpo.app, com assinatura ad-hoc.
+ * Resultado: out/Olimpo-darwin-<arq>/Olimpo.app, assinado.
+ *
+ * Assinatura: com OLIMPO_IDENTIDADE (o SHA-1 de um certificado de assinatura no porta-chaves, ver
+ * .github/workflows/release.yml) assina com esse certificado próprio e fixo. O Mac passa a reconhecer
+ * o Olimpo como a mesma app de versão para versão e guarda as autorizações (Acessibilidade, Gravação do
+ * ecrã). Sem ela, a assinatura é ad-hoc: cada versão parece uma app nova e as autorizações perdem-se.
  *
  * O Claude Code (o programa que o Agent SDK usa) não vai dentro da app: o Olimpo usa o
  * Claude Code já instalado no Mac, com a sessão iniciada pelo `claude login` (subscrição).
@@ -14,7 +19,15 @@ const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
 const { execFileSync } = require('child_process');
 
 function adHocSign(appBundle) {
-  if (process.platform === 'darwin') { execFileSync('codesign', ['--force', '--deep', '--sign', '-', appBundle], { stdio: 'inherit' }); return; }
+  const id = process.env.OLIMPO_IDENTIDADE;
+  if (process.platform === 'darwin' && id) {
+    const kc = process.env.OLIMPO_PORTA_CHAVES ? ['--keychain', process.env.OLIMPO_PORTA_CHAVES] : [];
+    execFileSync('codesign', ['--force', '--deep', '--timestamp=none', '--sign', id, ...kc, appBundle], { stdio: 'inherit' });
+    execFileSync('codesign', ['--verify', '--deep', '--verbose=2', appBundle], { stdio: 'inherit' });
+    execFileSync('codesign', ['-d', '-r-', appBundle], { stdio: 'inherit' });   // mostra o requisito (fica igual em todas as versões)
+    return;
+  }
+  if (process.platform === 'darwin') { console.warn('Aviso: sem OLIMPO_IDENTIDADE; assinatura ad-hoc (as autorizações do Mac perdem-se a cada versão).'); execFileSync('codesign', ['--force', '--deep', '--sign', '-', appBundle], { stdio: 'inherit' }); return; }
   const rc = [process.env.RCODESIGN, path.join(os.homedir(), '.cargo', 'bin', 'rcodesign')].find(p => p && fs.existsSync(p));
   if (!rc) { console.warn('Aviso: sem rcodesign; a app fica sem assinatura ad-hoc.'); return; }
   execFileSync(rc, ['sign', appBundle], { stdio: 'ignore' });
