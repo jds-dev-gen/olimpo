@@ -2,13 +2,13 @@
 /* Ficheiros (FicheirosV2.dc.html): Encontrar (pesquisa, filtros, recentes, projetos, Entrada) e Espaço. */
 (() => {
   const O = window.O, esc = O.esc;
-  const F = O.fich = { tab: 'encontrar', q: '', chip: null, pasta: null, entrada: false, caminho: [], sel: null, pend: null, feitas: {}, espaco: null };
+  const F = O.fich = { tab: 'explorador', q: '', chip: null, pasta: null, entrada: false, caminho: [], sel: null, pend: null, feitas: {}, espaco: null };
   const COR = { video: 'var(--c-video)', audio: 'var(--c-audio)', apps: 'var(--c-apps)', doc: 'var(--c-doc)', img: 'var(--c-img)', outros: 'var(--c-outros)' };
-  const HEX = { video: '#4fa9dc', audio: '#8c82e6', apps: '#7a8194', doc: '#46b48c', img: '#d98fb0', outros: '#c7a35a', acento: '#7cc8f5' };
+  const HEX = { video: '#4fa9dc', audio: '#8c82e6', apps: '#7a8194', doc: '#46b48c', img: '#d98fb0', outros: '#c7a35a', acento: '#7cc8f5' };   // cores dos projetos (o destaque da interface vem de --acento)
   const CHIPS = [['doc', 'Documentos'], ['img', 'Imagens'], ['audio', 'Áudio'], ['video', 'Vídeo'], ['hoje', 'Hoje'], ['grandes', 'Grandes (+1 GB)']];
 
   O.abrirFicheiros = (opts = {}, deEl) => {
-    if (opts.pasta) { F.tab = 'encontrar'; F.pasta = opts.pasta; F.entrada = false; F.q = ''; F.chip = null; }
+    if (opts.pasta) { F.tab = 'explorador'; O.explorador.abrir(opts.pasta); }
     if (opts.entrada) { F.tab = 'encontrar'; F.entrada = true; F.pasta = null; }
     if (opts.tab) F.tab = opts.tab;
     O.painel = null;
@@ -21,8 +21,9 @@
     const root = O.$('#ficheiros');
     root.innerHTML = `<section class="fich" aria-label="Ficheiros">
       <header>
-        <div style="display:flex;align-items:center;gap:12px;width:300px">${O.ic.pasta({ s: 24, c: '#7cc8f5' })}<h1>Ficheiros</h1></div>
+        <div style="display:flex;align-items:center;gap:12px;width:300px">${O.ic.pasta({ s: 24, c: 'var(--acento)' })}<h1>Ficheiros</h1></div>
         <div class="segm" role="tablist" aria-label="Vista">
+          <button role="tab" aria-selected="${F.tab === 'explorador'}" data-tab="explorador" style="padding:10px 22px">Explorador</button>
           <button role="tab" aria-selected="${F.tab === 'encontrar'}" data-tab="encontrar" style="padding:10px 22px">Encontrar</button>
           <button role="tab" aria-selected="${F.tab === 'espaco'}" data-tab="espaco" style="padding:10px 22px">Espaço</button>
         </div>
@@ -36,7 +37,8 @@
     if (deEl) { const s = O.$('.fich', root); s.classList.add('painel', 'abrir'); s.addEventListener('animationend', () => s.classList.remove('painel', 'abrir'), { once: true }); }
     O.$$('[data-tab]', root).forEach(b => b.onclick = () => { F.tab = b.dataset.tab; render(); });
     disco();
-    if (F.tab === 'encontrar') encontrar(); else espaco();
+    if (F.tab === 'explorador') O.explorador.render(O.$('#f-corpo'));
+    else if (F.tab === 'encontrar') encontrar(); else espaco();
   }
   O.renderFicheiros = () => { if (O.vista === 'ficheiros') render(); };
 
@@ -47,7 +49,7 @@
     const used = s.disk.total - s.disk.livre, pct = Math.round(used / s.disk.total * 100);
     el.textContent = O.gb(s.disk.livre) + ' GB livres';
     O.$('#f-total').textContent = 'de ' + O.gb(s.disk.total) + ' GB';
-    O.$('#f-anel').style.background = `conic-gradient(#7cc8f5 0 ${pct}%, rgba(255,255,255,.12) ${pct}% 100%)`;
+    O.$('#f-anel').style.background = `conic-gradient(var(--acento) 0 ${pct}%, rgba(255,255,255,.12) ${pct}% 100%)`;
     return s;
   }
 
@@ -108,7 +110,7 @@
   function encontrar() {
     const box = O.$('#f-corpo');
     box.innerHTML = `<div class="encontrar ol-in">
-      <label class="procura">${O.ic.lupa({ s: 22, c: '#7cc8f5', w: 1.8 })}
+      <label class="procura">${O.ic.lupa({ s: 22, c: 'var(--acento)', w: 1.8 })}
         <input id="f-q" type="text" aria-label="Procurar ficheiros" placeholder="Procura por nome, tipo ou escreve o que procuras — “o áudio da entrevista de ontem”" value="${esc(F.q)}" spellcheck="false" autocomplete="off"></label>
       <div class="chips">${CHIPS.map(([id, l]) => `<button class="chip ol-h" aria-pressed="${F.chip === id}" data-chip="${id}">${esc(l)}</button>`).join('')}</div>
       <div id="f-res"></div>
@@ -137,7 +139,7 @@
       if (n !== pedido) return;
       box.innerHTML = `<div class="rotulo2" style="margin-bottom:6px">${l.length} ${l.length === 1 ? 'resultado' : 'resultados'}</div>
         <div id="f-lista">${l.map(f => O.linhaFicheiro(f)).join('')}</div>
-        ${!l.length || F.q ? `<button class="btn fantasma" id="f-claude" style="margin-top:8px;text-align:left"><span style="color:#7cc8f5">✦ </span>${l.length ? 'Não é nenhum destes? Pedir ao Claude para procurar pelo conteúdo' : 'Nada com esse nome. Pedir ao Claude para procurar pelo conteúdo?'}</button>` : ''}`;
+        ${!l.length || F.q ? `<button class="btn fantasma" id="f-claude" style="margin-top:8px;text-align:left"><span style="color:var(--acento)">✦ </span>${l.length ? 'Não é nenhum destes? Pedir ao Claude para procurar pelo conteúdo' : 'Nada com esse nome. Pedir ao Claude para procurar pelo conteúdo?'}</button>` : ''}`;
       O.ligarFicheiros(O.$('#f-lista'), l);
       O.preencherMiniaturas(box);
       const c = O.$('#f-claude'); if (c) c.onclick = () => { O.irPara('casa'); O.casa.perguntar(`Procura nos meus ficheiros: ${F.q || CHIPS.find(x => x[0] === F.chip)[1]}`); };
@@ -147,9 +149,9 @@
     box.innerHTML = `<div style="display:flex;flex-direction:column;gap:22px">
       <div><div class="rotulo2" style="margin-bottom:12px">Recentes</div><div class="grelha4" id="f-recentes">${'<div class="recente" style="opacity:.3"></div>'.repeat(4)}</div></div>
       <div><div class="rotulo2" style="margin-bottom:12px">Projetos</div><div class="grelha4" id="f-projetos"></div></div>
-      <button class="entrada-b ol-h" id="f-entrada"><span style="font:400 26px var(--display);color:#7cc8f5" id="f-entrada-n">·</span>
+      <button class="entrada-b ol-h" id="f-entrada"><span style="font:400 26px var(--display);color:var(--acento)" id="f-entrada-n">·</span>
         <span style="flex:1"><span style="display:block;font-size:15px;font-weight:500">Na Entrada</span><span style="display:block;font-size:13px;color:rgba(255,255,255,.72)">Ficheiros novos à espera de serem arrumados num projeto</span></span>
-        <span style="font-size:14px;color:#b6e2fb">Arrumar →</span></button>
+        <span style="font-size:14px;color:var(--acento-claro)">Arrumar →</span></button>
       <div><div class="rotulo2" style="margin-bottom:12px">Pastas</div><div class="chips" id="f-pastas"></div></div>
     </div>`;
     O.$('#f-entrada').onclick = () => { F.entrada = true; resultados(); };
@@ -157,7 +159,7 @@
     O.api.call('files:entrada').then(l => { const el = O.$('#f-entrada-n'); if (el) el.textContent = l.length; });
     const pastas = [['Secretária', '~/Desktop'], ['Documentos', '~/Documents'], ['Transferências', '~/Downloads'], ['Imagens', '~/Pictures'], ['Vídeos', O.plataforma === 'darwin' ? '~/Movies' : '~/Videos'], ['Música', '~/Music'], ['Projetos', O.S.ficheiros.pastaProjetos]];
     O.$('#f-pastas').innerHTML = pastas.map(([n, p]) => `<button class="chip ol-h" data-pasta="${esc(p)}">${esc(n)}</button>`).join('');
-    O.$$('#f-pastas [data-pasta]').forEach(b => b.onclick = () => { F.pasta = b.dataset.pasta; resultados(); });
+    O.$$('#f-pastas [data-pasta]').forEach(b => b.onclick = () => O.abrirFicheiros({ pasta: b.dataset.pasta }));
     const rec = await O.api.call('files:recent', { limit: 4 });
     if (n !== pedido) return;
     const rb = O.$('#f-recentes');
@@ -212,7 +214,7 @@
     const projs = O.S.projetos;
     const sel = `<select class="btn peq" data-arrumar aria-label="Arrumar num projeto"><option value="">→ projeto…</option>${projs.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>`;
     box.innerHTML = `<div class="migalhas" style="margin-bottom:10px"><button data-voltar>${O.ic.esq({ s: 14 })} Voltar</button><span aria-hidden="true">·</span><span>Entrada</span>
-        <span style="flex:1"></span>${l.length && projs.length ? '<button class="btn peq" data-claude-arrumar><span style="color:#7cc8f5">✦</span> Arrumar com o Claude</button>' : ''}</div>
+        <span style="flex:1"></span>${l.length && projs.length ? '<button class="btn peq" data-claude-arrumar><span style="color:var(--acento)">✦</span> Arrumar com o Claude</button>' : ''}</div>
       <p style="margin:0 0 12px;color:var(--t2);font-size:13px">Ficheiros novos das últimas ${O.S.ficheiros.entradaDias} dias em ${esc(O.S.ficheiros.entrada.join(', '))}. Arruma cada um num projeto, ou deixa-o ficar onde está.</p>
       <div id="f-lista">${l.length ? l.map(f => O.linhaFicheiro(f, { acoes: (projs.length ? sel : '') + `<button class="btn peq" data-act="ficar" title="Tirar da Entrada sem mexer no ficheiro">Deixar ficar</button><button class="btn peq" data-act="lixo" aria-label="Mover para o Lixo">${O.ic.lixo({ s: 14 })}</button>` })).join('')
         : '<div class="vazio">Está tudo arrumado.</div>'}</div>
@@ -269,7 +271,7 @@
             <div><span class="ocupado">${O.gb(used)} GB</span><span style="font-size:15px;color:rgba(255,255,255,.72)"> ocupados de ${O.gb(s.disk.total)} GB</span></div>
             <div style="font-size:14px;color:rgba(255,255,255,.75)">${freed ? O.bytes(freed) + ' libertados agora' : O.gb(s.disk.livre) + ' GB livres'}</div>
           </div>
-          <div class="barra-tipos" aria-hidden="true">${cats.length ? cats.map(([id, , b]) => `<i style="width:${(b / s.disk.total * 100).toFixed(2)}%;background:${COR[id]}"></i>`).join('') : `<i style="width:${(used / s.disk.total * 100).toFixed(1)}%;background:#7cc8f5"></i>`}</div>
+          <div class="barra-tipos" aria-hidden="true">${cats.length ? cats.map(([id, , b]) => `<i style="width:${(b / s.disk.total * 100).toFixed(2)}%;background:${COR[id]}"></i>`).join('') : `<i style="width:${(used / s.disk.total * 100).toFixed(1)}%;background:var(--acento)"></i>`}</div>
           <div class="legenda">${cats.map(([id, n, b]) => `<span><b style="background:${COR[id]}"></b>${esc(n)} · ${O.gb(b)} GB</span>`).join('')}</div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
@@ -365,7 +367,7 @@
     box.onclick = async ev => {
       const b = ev.target.closest('[data-sel]'); if (!b) return;
       if (b.dataset.sel === 'entrar') { if (t.children && t.children.length) { F.caminho.push(t); F.sel = null; espaco(); } else entrarMais(t); }
-      if (b.dataset.sel === 'pasta') { F.tab = 'encontrar'; F.pasta = t.path; render(); }
+      if (b.dataset.sel === 'pasta') O.abrirFicheiros({ pasta: t.path });
       if (b.dataset.sel === 'maiores') maiores(t);
     };
   }
@@ -439,5 +441,6 @@
       const t = p.nextElementSibling; if (t) t.textContent = `${ev.progress.files.toLocaleString('pt-PT')} ficheiros · ${O.bytes(ev.progress.bytes)} — em segundo plano, podes continuar a usar o Olimpo.`;
     }
   };
-  O.aoEntrada = () => { if (O.vista === 'ficheiros' && F.tab === 'encontrar' && (F.entrada || (!F.q && !F.chip && !F.pasta))) resultados(); };
+  O.aoEntrada = () => {
+    if (O.vista === 'ficheiros' && F.tab === 'explorador') { O.explorador.atualizar(); return; } if (O.vista === 'ficheiros' && F.tab === 'encontrar' && (F.entrada || (!F.q && !F.chip && !F.pasta))) resultados(); };
 })();

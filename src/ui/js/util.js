@@ -60,7 +60,7 @@ window.O = window.O || {};
 
   /* ---------- ícones (traço 1,6, como nos desenhos) ---------- */
   const sv = (d, { s = 24, c = 'currentColor', w = 1.6, fill = 'none', extra = '' } = {}) =>
-    `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${fill}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+    `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${fill}" style="stroke:${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
   O.ic = {
     olimpo: (o) => sv('<path d="M3 9l9-5 9 5M5 9v9M9 9v9M15 9v9M19 9v9M3 21h18M3 18h18"/>', o),
     claude: (o) => sv('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>', o),
@@ -208,7 +208,8 @@ window.O = window.O || {};
   /* emblema da extensão (PDF, WAV…) com a cor do tipo */
   O.ext = f => {
     const k = f.kind === 'outros' ? '' : f.kind;
-    const label = f.kind === 'pasta' ? 'PASTA' : (f.ext || '?').toUpperCase().slice(0, 4);
+    if (f.kind === 'pasta') return `<span class="ext pasta" aria-hidden="true">${O.ic.pasta({ s: 20, c: 'currentColor' })}</span>`;
+    const label = (f.ext || '?').toUpperCase().slice(0, 4);
     const thumb = (f.kind === 'img' || f.kind === 'video' || f.ext === 'pdf') && f.path ? ` data-thumb="${esc(f.path)}"` : '';
     return `<span class="ext ${k}"${thumb} aria-hidden="true">${esc(label)}</span>`;
   };

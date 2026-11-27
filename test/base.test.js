@@ -153,3 +153,24 @@ test('Claude: as ferramentas e as permissões respondem ao processo à parte', a
   assert.equal(evs[0].type, 'proposta');
   assert.ok(fs.existsSync(path.join(HOME, 'Downloads', 'Guião.docx')), 'só propõe, não move');
 });
+
+test('explorador: criar pasta e mudar o nome sem escrever por cima', async () => {
+  const dir = path.join(HOME, 'Documents');
+  const a = await files.mkdir(dir, 'Nova');
+  const b = await files.mkdir(dir, 'Nova');
+  assert.equal(path.basename(a), 'Nova');
+  assert.equal(path.basename(b), 'Nova (2)');
+  const r = await files.rename(b, 'Outra');
+  assert.equal(path.basename(r), 'Outra');
+  await assert.rejects(files.rename(r, 'Nova'), /Já existe/);
+  const l = await files.listDir(dir);
+  assert.equal(l[0].kind, 'pasta', 'pastas primeiro');
+});
+
+test('espaços: cada um tem cor ambiente; a versão 1 passa o Zeus e o Apolo para os mosaicos', () => {
+  const c = completar({ versao: 1, espacos: [{ id: 'p', nome: 'P', modulos: [{ tipo: 'continuar' }, { tipo: 'app', app: 'zeus' }, { tipo: 'app', app: 'apolo', tamanho: 'G' }] }] });
+  assert.equal(c.espacos[0].cor, 'oceano');
+  assert.deepEqual(c.espacos[0].modulos.map(m => m.tipo), ['continuar', 'ficheiros', 'projetos']);
+  const n = completar({});
+  assert.notEqual(n.espacos[0].cor, n.espacos[1].cor);
+});

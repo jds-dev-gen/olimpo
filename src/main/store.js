@@ -7,12 +7,12 @@ const fs = require('fs');
 const path = require('path');
 const { dataDir, HOME } = require('./platform');
 
-const VERSAO = 1;
+const VERSAO = 2;
 
 const modulosBase = () => [
   { uid: 'm1', tipo: 'continuar', tamanho: 'L' },
-  { uid: 'm2', tipo: 'app', app: 'zeus', tamanho: 'G' },
-  { uid: 'm3', tipo: 'app', app: 'apolo', tamanho: 'G', mostrarProjetos: true },
+  { uid: 'm2', tipo: 'projetos', tamanho: 'G' },
+  { uid: 'm3', tipo: 'ficheiros', tamanho: 'G' },
   { uid: 'm4', tipo: 'entrada', tamanho: 'P' },
   { uid: 'm5', tipo: 'todas-apps', tamanho: 'P' }
 ];
@@ -23,8 +23,8 @@ function inicial() {
     nome: 'João',
     espacoAtual: 'pessoal',
     espacos: [
-      { id: 'pessoal', nome: 'Pessoal', modulos: modulosBase(), apps: [] },
-      { id: 'trabalho', nome: 'Trabalho', modulos: modulosBase(), apps: [] }
+      { id: 'pessoal', nome: 'Pessoal', cor: 'oceano', modulos: modulosBase(), apps: [] },
+      { id: 'trabalho', nome: 'Trabalho', cor: 'lavanda', modulos: modulosBase(), apps: [] }
     ],
     projetos: [],
     apps: {
@@ -63,7 +63,19 @@ function completar(s) {
   out.definicoes = Object.assign({}, base.definicoes, s.definicoes || {});
   out.zeus = Object.assign({}, base.zeus, s.zeus || {});
   if (!Array.isArray(out.espacos) || !out.espacos.length) out.espacos = base.espacos;
-  out.espacos.forEach(e => { e.modulos = Array.isArray(e.modulos) ? e.modulos : []; e.apps = Array.isArray(e.apps) ? e.apps : []; });
+  out.espacos.forEach(e => { e.modulos = Array.isArray(e.modulos) ? e.modulos : []; e.apps = Array.isArray(e.apps) ? e.apps : []; e.cor = e.cor || 'oceano'; });
+  // versão 2: o Zeus e o Apolo passam para os mosaicos debaixo da barra; os cartões grandes
+  // deles dão lugar a Ficheiros (explorador) e Projetos
+  if ((s.versao || 1) < 2) {
+    out.espacos.forEach(e => {
+      e.modulos = e.modulos.map(m => {
+        if (m.tipo === 'app' && m.app === 'zeus') return e.modulos.some(x => x.tipo === 'ficheiros') ? null : { uid: m.uid, tipo: 'ficheiros', tamanho: m.tamanho || 'G' };
+        if (m.tipo === 'app' && m.app === 'apolo') return { uid: m.uid, tipo: 'projetos', tamanho: m.tamanho || 'G' };
+        return m;
+      }).filter(Boolean);
+    });
+    out.versao = VERSAO;
+  }
   if (!out.espacos.some(e => e.id === out.espacoAtual)) out.espacoAtual = out.espacos[0].id;
   return out;
 }

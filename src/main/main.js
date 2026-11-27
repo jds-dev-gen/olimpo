@@ -187,7 +187,7 @@ function dockState() {
   push('zeus', S.apps.zeus);
   push('apolo', S.apps.apolo);
   for (const id of e.apps) if (S.apps[id] && id !== 'zeus' && id !== 'apolo') push(id, S.apps[id]);
-  return { espaco: e.nome, espacoId: e.id, espacos: S.espacos.map(x => ({ id: x.id, nome: x.nome })), apps: list, painel: panel, olimpoFrente: mainFocused && !panel.aberto, autorizacao: P.isMac && !running.ok && running.error ? 'System Events' : null };
+  return { espaco: e.nome, espacoId: e.id, cor: e.cor || 'oceano', espacos: S.espacos.map(x => ({ id: x.id, nome: x.nome })), apps: list, painel: panel, olimpoFrente: mainFocused && !panel.aberto, autorizacao: P.isMac && !running.ok && running.error ? 'System Events' : null };
 }
 const webOpen = id => !!(web && web.views.has('app:' + id));
 
@@ -474,7 +474,22 @@ function setupIPC() {
   handle('files:search', opts => files.search(opts));
   handle('files:recent', opts => files.recent(opts));
   handle('files:entrada', () => files.entrada(store.get().ficheiros));
-  handle('files:list', dir => files.listDir(dir));
+  handle('files:list', (dir, opts) => files.listDir(dir, opts || {}));
+  handle('files:mkdir', (dir, nome) => files.mkdir(dir, nome));
+  handle('files:rename', (p, novo) => files.rename(p, novo));
+  handle('files:volumes', () => files.volumes());
+  handle('files:mover', async (paths, dest) => {
+    const feitos = [], erros = [];
+    for (const p of paths || []) {
+      try {
+        const src = P.expand(p), d = P.expand(dest);
+        if (d === src || d.startsWith(src + path.sep)) throw new Error('não se pode mover uma pasta para dentro dela própria');
+        feitos.push(await files.moveTo(src, d));
+      } catch (e) { erros.push(path.basename(p) + ': ' + e.message); }
+    }
+    send('entrada', null);
+    return { feitos: feitos.length, erros };
+  });
   handle('files:open', p => openTarget({ ficheiro: p }));
   handle('files:reveal', p => shell.showItemInFolder(P.expand(p)));
   handle('files:arrumar', async (p, projetoId) => {
@@ -546,7 +561,7 @@ function setupIPC() {
   handle('espacos:guardar', (espacos) => {
     store.change(s => {
       const keep = new Map(s.espacos.map(e => [e.id, e]));
-      s.espacos = espacos.map(e => Object.assign({ apps: [] }, keep.get(e.id) || {}, { id: e.id, nome: e.nome, modulos: e.modulos }));
+      s.espacos = espacos.map(e => Object.assign({ apps: [] }, keep.get(e.id) || {}, { id: e.id, nome: e.nome, cor: e.cor || 'oceano', modulos: e.modulos }));
       if (!s.espacos.some(e => e.id === s.espacoAtual)) s.espacoAtual = s.espacos[0].id;
     });
     sendDock('dock', dockState());

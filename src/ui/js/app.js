@@ -101,6 +101,7 @@
   function aoEstado(st) {
     const antes = O.S;
     O.S = st.S; O.zeus = st.zeus || {}; O.plataforma = st.plataforma; O.versao = st.versao; O.home = st.home;
+    O.aplicarCor(O.espaco().cor);
     const sig = assinatura(O.S);
     const mudou = sig !== ultima;
     ultima = sig;

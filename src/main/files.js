@@ -236,12 +236,50 @@ async function moveTo(src, destDir) {
   return dest;
 }
 
-async function listDir(dir, { limit = 300 } = {}) {
+async function listDir(dir, { limit = 5000, ocultos = false } = {}) {
   dir = expand(dir);
   let names = [];
   try { names = await fsp.readdir(dir); } catch (e) { return []; }
-  const items = await describe(names.filter(n => !n.startsWith('.')).slice(0, limit).map(n => path.join(dir, n)));
+  const items = await describe(names.filter(n => ocultos || !n.startsWith('.')).slice(0, limit).map(n => path.join(dir, n)));
+  // pacotes do Mac (.app, bibliotecas de Fotos…) são "ficheiros", não pastas para explorar
+  items.forEach(it => { if (it.kind === 'pasta' && /\.(app|photoslibrary|bundle|pkg|fcpbundle|drp|logicx|band)$/i.test(it.nome)) { it.kind = /\.app$/i.test(it.nome) ? 'apps' : 'outros'; it.ext = extOf(it.nome); it.pacote = true; } });
   return items.sort((a, b) => ((b.kind === 'pasta') - (a.kind === 'pasta')) || b.mtime - a.mtime);
 }
 
-module.exports = { search, recent, entrada, watchEntrada, moveTo, listDir, describe, kindOf, extOf, KIND_EXT, index, skipDir, mdfind };
+/* Explorador: criar pasta, mudar o nome (nunca por cima de outro), discos ligados. */
+async function mkdir(dir, nome) {
+  dir = expand(dir);
+  nome = String(nome || '').replace(/[/\\:]/g, '-').trim() || 'Pasta nova';
+  const p = await freeName(dir, nome);
+  await fsp.mkdir(p);
+  return p;
+}
+async function rename(p, novo) {
+  p = expand(p);
+  novo = String(novo || '').replace(/[/\\:]/g, '-').trim();
+  if (!novo || novo === path.basename(p)) return p;
+  const dest = path.join(path.dirname(p), novo);
+  try { await fsp.access(dest); throw new Error('Já existe um item com esse nome.'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  await fsp.rename(p, dest);
+  return dest;
+}
+async function volumes() {
+  const out = [];
+  const roots = isMac ? ['/Volumes'] : ['/media/' + (process.env.USER || ''), '/mnt', '/run/media/' + (process.env.USER || '')];
+  for (const r of roots) {
+    let names = [];
+    try { names = await fsp.readdir(r); } catch (e) { continue; }
+    for (const n of names) {
+      if (n.startsWith('.')) continue;
+      const p = path.join(r, n);
+      try {
+        const lst = await fsp.lstat(p);
+        if (lst.isSymbolicLink()) continue;   // o disco do sistema aparece em /Volumes como atalho para /
+        if ((await fsp.stat(p)).isDirectory()) out.push({ nome: n, path: p });
+      } catch (e) { /* desligado */ }
+    }
+  }
+  return out;
+}
+
+module.exports = { search, recent, entrada, watchEntrada, moveTo, listDir, mkdir, rename, volumes, describe, kindOf, extOf, KIND_EXT, index, skipDir, mdfind };

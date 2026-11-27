@@ -147,7 +147,7 @@
     const projs = O.S.projetos.filter(x => x.espaco === O.S.espacoAtual);
     const r = O.zClaude;
     return `<aside class="claude-lado" aria-label="Claude no Zeus">
-      <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500"><span style="color:#7cc8f5">✦</span>Claude</div>
+      <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500"><span style="color:var(--acento)">✦</span>Claude</div>
       ${r ? '' : '<div style="font-size:13px;color:rgba(255,255,255,.72);line-height:1.45">Pergunta sobre esta página, resume-a ou guarda o essencial no Apolo.</div>'}
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="acao-c ol-h" data-c="resumir">Resume esta página</button>
@@ -193,7 +193,7 @@
     if (!pr) return '<section class="painel"><div class="aviso">Projeto não encontrado.</div></section>';
     const url = pr.quadroApolo || apoloURL();
     return `<section class="painel" aria-label="Projeto ${esc(pr.nome)}" style="flex-direction:column">
-      <div class="cab-painel"><span class="marca" aria-hidden="true">${O.ic.apolo({ s: 18, c: '#7cc8f5' })}</span><span class="t">${esc(pr.nome)}</span><span class="pilula">Projeto</span>
+      <div class="cab-painel"><span class="marca" aria-hidden="true">${O.ic.apolo({ s: 18, c: 'var(--acento)' })}</span><span class="t">${esc(pr.nome)}</span><span class="pilula">Projeto</span>
         <span class="acoes">
           <button class="btn peq" data-proj="pasta">Abrir pasta</button>
           <button class="btn peq" data-proj="finder">Mostrar no Finder</button>

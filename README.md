@@ -39,6 +39,14 @@ O Claude só é chamado para perguntas e pedidos. Tem ferramentas próprias e li
 
 O menu **⋯** ao lado dos espaços tem Editar espaço, Novo projeto, Acrescentar app e Definições (onde também se esconde a Dock e os ícones da secretária, com confirmação e opção de desfazer).
 
+## Ecrã principal
+
+Debaixo da barra do Claude ficam os mosaicos das apps: **Zeus, Apolo e Ficheiros sempre**, e depois as apps que juntares a cada espaço (+ Acrescentar; clique direito para tirar). Por baixo, o Continuar e os módulos do espaço (Projetos, Ficheiros, Entrada, Todas as apps…).
+
+Cada espaço tem a sua **cor ambiente** (Oceano, Lavanda, Aurora, Floresta, Poente, Rubi, Areia, Grafite): ⋯ › Editar espaço e cor. Os espaços novos recebem uma cor ainda não usada.
+
+**Ficheiros › Explorador**: favoritos, projetos e discos à esquerda; lista ou grelha; ordenar por nome, tamanho, data ou tipo; filtrar a pasta; selecionar vários (⌘ e ⇧); abrir, mudar o nome, pasta nova (⇧⌘N), copiar caminho, arrumar num projeto, perguntar ao Claude, mandar para o Lixo (⌘⌫, com confirmação); arrastar para outras apps; largar ficheiros na lista, numa pasta ou na barra lateral para os mover.
+
 ## O que está feito (fases do brief)
 
 1. **Esqueleto e ecrã principal** — janela sem moldura no ecrã inteiro, fiel a `Simplificado.dc.html`; Pessoal/Trabalho; arranque com o Mac.

@@ -101,7 +101,7 @@
       <div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:18px" id="ta-corpo"></div>
       <div class="rodape-f"><span style="font-size:13px;color:var(--t3)">Clique direito numa app do espaço para a tirar.</span><button class="btn" id="ta-mais">+ Acrescentar app</button></div>`, { classe: 'alta' });
     const card = a => {
-      const mk = a.id === 'zeus' ? O.ic.zeus({ s: 22, c: '#7cc8f5' }) : a.id === 'apolo' ? O.ic.apolo({ s: 22, c: '#7cc8f5' }) : a.id === 'ficheiros' ? O.ic.pasta({ s: 22, c: '#7cc8f5' }) : esc(a.nome[0]);
+      const mk = a.id === 'zeus' ? O.ic.zeus({ s: 22, c: 'var(--acento)' }) : a.id === 'apolo' ? O.ic.apolo({ s: 22, c: 'var(--acento)' }) : a.id === 'ficheiros' ? O.ic.pasta({ s: 22, c: 'var(--acento)' }) : esc(a.nome[0]);
       return `<button class="app-c" data-app="${esc(a.id)}" data-tipo="${esc(a.tipo || 'mac')}"><span class="mk letra" ${a.caminho ? `data-icone="${esc(a.caminho)}"` : ''}>${mk}</span><span class="nm">${esc(a.nome)}</span></button>`;
     };
     const desenhar = () => {
@@ -226,7 +226,7 @@
 
   /* ---------- menu ⋯ do ecrã principal ---------- */
   O.menuMais = anchor => O.menu(anchor, [
-    { label: 'Editar espaço', run: () => O.editar.abrir() },
+    { label: 'Editar espaço e cor', run: () => O.editar.abrir() },
     { label: 'Novo projeto', run: () => O.folhaProjeto() },
     { label: 'Acrescentar app', run: () => O.folhaAcrescentar() },
     { label: 'Ficheiros', run: () => O.abrirFicheiros() },
@@ -242,7 +242,7 @@
   O.editar = {
     abrir: () => {
       const S = O.S;
-      O.editar.st = { espacos: JSON.parse(JSON.stringify(S.espacos.map(e => ({ id: e.id, nome: e.nome, modulos: e.modulos })))), atual: S.espacoAtual, drag: null };
+      O.editar.st = { espacos: JSON.parse(JSON.stringify(S.espacos.map(e => ({ id: e.id, nome: e.nome, cor: e.cor || 'oceano', modulos: e.modulos })))), atual: S.espacoAtual, drag: null };
       O.irPara('editar');
       O.editar.render();
     },
@@ -254,7 +254,7 @@
       const catalogo = Object.entries(O.CATALOGO).concat(appsEspaco.map(id => [id, { nome: O.S.apps[id].nome, desc: O.S.apps[id].tipo === 'mac' ? 'App do Mac' : 'App web', mark: O.S.apps[id].nome[0], def: 'M', app: id }]));
       box.innerHTML = `
         <header>
-          <div style="display:flex;align-items:center;gap:20px"><div class="logo" style="font-size:16px">OLIMPO</div><span class="pilula" style="background:rgba(124,200,245,.18);color:#b6e2fb;border:0;font-size:13px;padding:6px 12px">A editar</span></div>
+          <div style="display:flex;align-items:center;gap:20px"><div class="logo" style="font-size:16px">OLIMPO</div><span class="pilula" style="background:rgba(var(--acento-rgb),.18);color:var(--acento-claro);border:0;font-size:13px;padding:6px 12px">A editar</span></div>
           <nav class="segm" aria-label="Espaços">${st.espacos.map(x => `<button aria-pressed="${x.id === e.id}" data-esp="${esc(x.id)}">${esc(x.nome)}</button>`).join('')}
             <button data-novo-esp aria-label="Criar novo espaço" style="border:1px dashed rgba(255,255,255,.3);width:42px;padding:0">+</button></nav>
           <div style="display:flex;gap:10px"><button class="btn" data-cancelar style="padding:12px 18px;border-radius:14px;font-size:14px">Cancelar</button><button class="btn prim" data-ok style="padding:12px 20px;border-radius:14px;font-size:14px">Concluído</button></div>
@@ -264,11 +264,13 @@
             <div style="display:flex;align-items:center;gap:10px;margin:0 0 14px 4px"><span style="font-size:13px;color:var(--t2)">Nome do espaço</span>
               <input data-nome value="${esc(e.nome)}" style="background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.25);outline:none;color:#fff;font:500 15px var(--corpo);padding:4px 2px;width:200px">
               ${st.espacos.length > 1 ? '<button class="btn peq fantasma" data-apagar-esp style="margin-left:auto">Apagar este espaço</button>' : ''}</div>
+            <div class="cores" role="radiogroup" aria-label="Cor ambiente do espaço"><span style="font-size:13px;color:var(--t2);margin-right:4px">Cor ambiente</span>
+              ${Object.entries(O.CORES).map(([id, c]) => `<button class="cor" role="radio" aria-checked="${(e.cor || 'oceano') === id}" data-cor="${id}" title="${esc(c.nome)}" aria-label="${esc(c.nome)}" style="--c1:rgb(${c.luzes[0]});--c2:rgb(${c.luzes[1]});--c3:rgb(${c.acento})"></button>`).join('')}</div>
             <div class="modulos" style="grid-auto-rows:150px">${e.modulos.map((m, i) => modEd(m, i)).join('') || '<div class="vazio" style="grid-column:1/-1">Toca num módulo à direita para o pôr aqui.</div>'}</div>
           </main>
           <aside class="catalogo vidro"><div><h2>Módulos</h2><p style="margin:4px 0 0;font-size:13px;color:rgba(255,255,255,.7)">Toca para pôr ou tirar deste espaço. Máximo 4–5 por espaço: na dúvida, simplificar.</p></div>
             <div class="cat-lista">${catalogo.map(([k, c]) => `<button class="cat" data-cat="${esc(k)}" aria-pressed="${usados.has(k)}" ${c.breve ? 'disabled' : ''}>
-              <span class="mk">${esc(c.mark)}</span><span class="tx"><b>${esc(c.nome)}</b><small>${esc(c.breve ? 'Em breve' : c.desc)}</small></span><span aria-hidden="true" style="font-size:18px;color:${usados.has(k) ? '#7cc8f5' : 'rgba(255,255,255,.7)'}">${usados.has(k) ? '✓' : c.breve ? '' : '+'}</span></button>`).join('')}</div></aside>
+              <span class="mk">${esc(c.mark)}</span><span class="tx"><b>${esc(c.nome)}</b><small>${esc(c.breve ? 'Em breve' : c.desc)}</small></span><span aria-hidden="true" style="font-size:18px;color:${usados.has(k) ? 'var(--acento)' : 'rgba(255,255,255,.7)'}">${usados.has(k) ? '✓' : c.breve ? '' : '+'}</span></button>`).join('')}</div></aside>
         </div>
         <div style="display:flex;justify-content:center;gap:28px;font-size:13px;color:rgba(255,255,255,.72)"><span>Arrasta um módulo para o mudar de sítio</span><span aria-hidden="true">·</span><span>P · M · A · G muda o tamanho</span><span aria-hidden="true">·</span><span>× tira-o do espaço</span></div>`;
       ligarEd(box, e, catalogo);
@@ -289,9 +291,16 @@
     const st = O.editar.st;
     box.onclick = async ev => {
       const t = ev.target;
-      const esp = t.closest('[data-esp]'); if (esp) { st.atual = esp.dataset.esp; O.editar.render(); return; }
-      if (t.closest('[data-novo-esp]')) { const id = 'e' + Date.now().toString(36); st.espacos.push({ id, nome: 'Espaço ' + (st.espacos.length + 1), modulos: [{ uid: id + '1', tipo: 'continuar', tamanho: 'L' }] }); st.atual = id; O.editar.render(); setTimeout(() => O.$('[data-nome]').select(), 30); return; }
-      if (t.closest('[data-cancelar]')) { O.irPara('casa'); return; }
+      const cor = t.closest('[data-cor]'); if (cor) { e.cor = cor.dataset.cor; O.aplicarCor(e.cor); O.editar.render(); return; }
+      const esp = t.closest('[data-esp]'); if (esp) { st.atual = esp.dataset.esp; O.aplicarCor((st.espacos.find(x => x.id === st.atual) || {}).cor); O.editar.render(); return; }
+      if (t.closest('[data-novo-esp]')) {
+        const id = 'e' + Date.now().toString(36);
+        const usadas = new Set(st.espacos.map(x => x.cor));
+        const cor = Object.keys(O.CORES).find(k => !usadas.has(k)) || 'oceano';
+        st.espacos.push({ id, nome: 'Espaço ' + (st.espacos.length + 1), cor, modulos: [{ uid: id + '1', tipo: 'continuar', tamanho: 'L' }, { uid: id + '2', tipo: 'ficheiros', tamanho: 'G' }] });
+        st.atual = id; O.aplicarCor(cor); O.editar.render(); setTimeout(() => O.$('[data-nome]').select(), 30); return;
+      }
+      if (t.closest('[data-cancelar]')) { O.aplicarCor(O.espaco().cor); O.irPara('casa'); return; }
       if (t.closest('[data-ok]')) { await O.api.call('espacos:guardar', st.espacos); O.irPara('casa'); return; }
       if (t.closest('[data-apagar-esp]')) {
         if (!await O.confirmar({ titulo: `Apagar o espaço “${e.nome}”?`, texto: 'Só sai a disposição deste espaço. Apps, projetos e ficheiros não são apagados.', ok: 'Apagar espaço' })) return;

@@ -6,11 +6,10 @@
   /* ---------- catálogo de módulos (também usado no Editar espaço) ---------- */
   O.CATALOGO = {
     continuar: { nome: 'Continuar', desc: 'As últimas coisas que usaste', mark: 'C', def: 'L', tamanhos: ['L'] },
-    zeus: { nome: 'Zeus', desc: 'Browser', mark: 'Z', def: 'G', app: 'zeus' },
-    apolo: { nome: 'Apolo', desc: 'Projetos e quadros', mark: 'A', def: 'G', app: 'apolo' },
+    projetos: { nome: 'Projetos', desc: 'Quadro do Apolo e pasta de cada projeto', mark: 'P', def: 'G' },
     entrada: { nome: 'Entrada', desc: 'Ficheiros novos por arrumar', mark: 'E', def: 'P' },
     'todas-apps': { nome: 'Todas as apps', desc: 'Do Mac e web', mark: '▦', def: 'P' },
-    ficheiros: { nome: 'Ficheiros', desc: 'Recentes e espaço livre', mark: 'F', def: 'M' },
+    ficheiros: { nome: 'Ficheiros', desc: 'Explorador, recentes e espaço livre', mark: 'F', def: 'G' },
     relogio: { nome: 'Relógio', desc: 'Hora, data e saudação', mark: 'R', def: 'M' },
     meteo: { nome: 'Meteorologia', desc: 'Tempo onde estás', mark: 'M', def: 'P' },
     nota: { nome: 'Nota rápida', desc: 'Escreve sem abrir apps', mark: 'N', def: 'M' },
@@ -35,7 +34,7 @@
     if (!root.dataset.feito) {
       root.innerHTML = `
         <header class="topo">
-          <div class="lado">${O.ic.olimpo({ s: 22, c: '#7cc8f5' })}<span class="logo">OLIMPO</span></div>
+          <div class="lado">${O.ic.olimpo({ s: 22, c: 'var(--acento)' })}<span class="logo">OLIMPO</span></div>
           <div style="display:flex;align-items:center;gap:10px">
             <nav aria-label="Espaços" class="segm" id="espacos"></nav>
             <button class="mais-btn" id="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">${O.ic.mais({ s: 18 })}</button>
@@ -45,13 +44,14 @@
         <h1 class="saudacao ol-in" id="saudacao"></h1>
         <div class="cmd-zona">
           <label class="cmd ol-in">
-            ${O.ic.claude({ s: 24, c: '#7cc8f5' })}
+            ${O.ic.claude({ s: 24, c: 'var(--acento)' })}
             <input type="text" id="cmd" aria-label="Abre, procura ou pede ao Claude" placeholder="Abre, procura ou pede ao Claude…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="resultados">
             <span class="kbd" id="cmd-kbd">⌥ Espaço</span>
           </label>
           <div class="resultados" id="resultados" role="listbox" aria-label="Resultados" hidden></div>
           <div class="resposta" id="resposta" hidden></div>
         </div>
+        <nav class="mosaico" id="mosaico" aria-label="Apps"></nav>
         <div id="mods" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>
         <div class="rodape" id="rodape">⌥ Espaço traz esta barra para a frente em qualquer app</div>`;
       root.dataset.feito = '1';
@@ -65,6 +65,7 @@
     O.$('#cmd-kbd').textContent = atalho;
     O.$('#rodape').textContent = atalho + ' traz esta barra para a frente em qualquer app';
     relogio();
+    C.mosaico();
     renderModulos();
     C.aviso();
   };
@@ -108,10 +109,34 @@
     O.preencherIcones(box);
   }
 
+  /* ---------- mosaico das apps (debaixo da barra): Zeus, Apolo e Ficheiros sempre; depois as do espaço ---------- */
+  const FIXAS = ['zeus', 'apolo', 'ficheiros'];
+  C.mosaico = () => {
+    const S = O.S, box = O.$('#mosaico'); if (!box) return;
+    const ids = FIXAS.concat(O.espaco().apps.filter(id => S.apps[id] && !FIXAS.includes(id)));
+    const ic = id => id === 'zeus' ? O.ic.zeus({ s: 30, c: 'var(--acento)' }) : id === 'apolo' ? O.ic.apolo({ s: 30, c: 'var(--acento)' }) : id === 'ficheiros' ? O.ic.pasta({ s: 30, c: 'var(--acento)' }) : null;
+    box.innerHTML = ids.map((id, i) => {
+      const a = S.apps[id] || {};
+      const mk = ic(id) || (a.tipo === 'mac' ? `<span class="mk letra" data-icone="${esc(a.caminho)}">${esc((a.nome || '?')[0])}</span>` : `<span class="mk letra">${esc((a.nome || '?')[0])}</span>`);
+      return `<button class="tile ol-t ol-in" data-app="${esc(id)}" style="animation-delay:${60 + i * 30}ms" title="${esc(a.nome || id)}${FIXAS.includes(id) ? '' : ' — clique direito para tirar'}">${mk}<span class="nm">${esc(a.nome || id)}</span></button>`;
+    }).join('') + `<button class="tile mais ol-t ol-in" data-mais aria-label="Acrescentar app" title="Acrescentar app" style="animation-delay:${60 + ids.length * 30}ms"><span class="mk">+</span><span class="nm">Acrescentar</span></button>`;
+    O.preencherIcones(box);
+    box.onclick = ev => {
+      if (ev.target.closest('[data-mais]')) { O.folhaAcrescentar(); return; }
+      const b = ev.target.closest('[data-app]'); if (b) O.abrirAlvo({ app: b.dataset.app }, b);
+    };
+    box.oncontextmenu = ev => {
+      const b = ev.target.closest('[data-app]'); if (!b || FIXAS.includes(b.dataset.app)) return;
+      ev.preventDefault();
+      const e = O.espaco();
+      O.menu(b, [{ label: `Tirar de ${e.nome}`, run: () => O.api.call('apps:remove', b.dataset.app, e.id) }]);
+    };
+  };
+
   function modContinuar() {
-    return `<section aria-label="Continuar" class="continuar-band" style="margin-top:clamp(28px,5.5vh,56px);flex:none">
-      <h2 class="rotulo">Continuar</h2>
-      <div class="continuar-mod"><div class="fila" id="fila-continuar" style="height:150px">${'<div class="cont fantasma"></div>'.repeat(5)}</div></div>
+    return `<section aria-label="Continuar" class="continuar-band" style="margin-top:clamp(20px,3.5vh,36px);flex:none">
+      <h2 class="rotulo" style="margin-bottom:10px">Continuar</h2>
+      <div class="continuar-mod"><div class="fila" id="fila-continuar" style="height:124px">${'<div class="cont fantasma"></div>'.repeat(5)}</div></div>
     </section>`;
   }
 
@@ -122,7 +147,7 @@
       const n = O.zeus && O.zeus.instalado ? O.zeus.separadores : (O.webState && O.webState.tabs ? O.webState.tabs.length : 0);
       const sub = n ? `Browser · ${n} ${n === 1 ? 'separador aberto' : 'separadores abertos'}` : 'Browser';
       return `<button class="cartao vidro ol-t ${peq ? 'peq' : ''}" data-abrir="zeus" aria-label="Abrir Zeus">
-        <span class="icone">${O.ic.zeus({ s: 26, c: '#7cc8f5' })}</span>
+        <span class="icone">${O.ic.zeus({ s: 26, c: 'var(--acento)' })}</span>
         <span><span class="tit">Zeus</span><span class="sub">${esc(sub)}</span></span></button>`;
     }
     if (id === 'apolo') {
@@ -130,15 +155,15 @@
       const max = t === 'G' || t === 'A' ? 4 : 2;
       const btns = projs.slice(0, max).map(p => `<button class="ol-t" data-projeto="${esc(p.id)}" aria-label="Abrir projeto ${esc(p.nome)}: quadro e ficheiros">${esc(p.nome)}</button>`).join('') +
         (projs.length < max ? `<button class="novo" data-acao="novo-projeto">+ Projeto</button>` : '');
-      if (peq) return `<button class="cartao vidro ol-t peq" data-abrir="apolo"><span class="icone">${O.ic.apolo({ s: 26, c: '#7cc8f5' })}</span><span><span class="tit">Apolo</span><span class="sub">${projs.length} projetos</span></span></button>`;
+      if (peq) return `<button class="cartao vidro ol-t peq" data-abrir="apolo"><span class="icone">${O.ic.apolo({ s: 26, c: 'var(--acento)' })}</span><span><span class="tit">Apolo</span><span class="sub">${projs.length} projetos</span></span></button>`;
       return `<div class="cartao vidro" data-abrir="apolo" role="button" tabindex="0" aria-label="Abrir Apolo">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;min-height:0">
-          <span class="icone">${O.ic.apolo({ s: 26, c: '#7cc8f5' })}</span>
+          <span class="icone">${O.ic.apolo({ s: 26, c: 'var(--acento)' })}</span>
           <div class="projetos-mini">${btns}</div>
         </div>
         <div><div class="tit">Apolo</div><div class="sub">Cada projeto abre o quadro e os seus ficheiros</div></div></div>`;
     }
-    const mk = a.tipo === 'mac' ? `<span class="icone letra" data-icone="${esc(a.caminho)}">${esc((a.nome || '?')[0])}</span>` : `<span class="icone" style="font:600 22px var(--display);color:#7cc8f5">${esc((a.nome || '?')[0])}</span>`;
+    const mk = a.tipo === 'mac' ? `<span class="icone letra" data-icone="${esc(a.caminho)}">${esc((a.nome || '?')[0])}</span>` : `<span class="icone" style="font:600 22px var(--display);color:var(--acento)">${esc((a.nome || '?')[0])}</span>`;
     return `<button class="cartao vidro ol-t ${peq ? 'peq' : ''}" data-abrir="${esc(id)}">${mk}
       <span><span class="tit">${esc(a.nome || id)}</span><span class="sub">${a.tipo === 'mac' ? 'App do Mac' : 'App web'}</span></span></button>`;
   }
@@ -157,9 +182,18 @@
           ${O.ic.grelha({ s: 26, c: '#fff' })}
           <span><span class="tit" style="display:block;font:500 16px var(--corpo)">Todas as apps</span><span class="sub">Do Mac e web</span></span></button>`;
       case 'ficheiros':
-        return `<div class="cartao vidro" data-abrir="ficheiros" role="button" tabindex="0">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="icone">${O.ic.pasta({ s: 26, c: '#7cc8f5' })}</span><span class="pilula" data-livre>…</span></div>
-          <div><div class="tit" style="font-size:24px">Ficheiros</div><div class="sub">Encontrar e espaço em disco</div></div></div>`;
+        return `<div class="cartao vidro fich-mod" data-abrir="ficheiros" role="button" tabindex="0" aria-label="Abrir o explorador de ficheiros">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;align-items:center;gap:12px"><span class="icone" style="width:44px;height:44px;border-radius:14px">${O.ic.pasta({ s: 22, c: 'var(--acento)' })}</span><span class="tit" style="font-size:22px">Ficheiros</span></span><span class="pilula" data-livre>…</span></div>
+          ${t === 'P' || t === 'M' ? '' : '<div class="lista-mod" data-recentes style="flex:1"></div>'}</div>`;
+      case 'projetos': {
+        const projs = S.projetos.filter(p => p.espaco === S.espacoAtual);
+        const max = t === 'G' || t === 'A' ? 6 : 2;
+        return `<div class="cartao vidro" data-abrir="apolo" role="button" tabindex="0" aria-label="Abrir o Apolo">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;align-items:center;gap:12px"><span class="icone" style="width:44px;height:44px;border-radius:14px">${O.ic.apolo({ s: 22, c: 'var(--acento)' })}</span><span class="tit" style="font-size:22px">Projetos</span></span>
+            <button class="btn peq fantasma" data-acao="novo-projeto">+ Projeto</button></div>
+          <div class="proj-lista">${projs.slice(0, max).map(p => `<button class="ol-t" data-projeto="${esc(p.id)}" aria-label="Abrir projeto ${esc(p.nome)}: quadro e ficheiros">${esc(p.nome)}</button>`).join('') || '<span class="sub">Ainda sem projetos neste espaço.</span>'}</div>
+        </div>`;
+      }
       case 'relogio':
         return `<div class="cartao vidro relogio-mod" style="justify-content:center"><div class="h" data-relogio>${O.hora()}</div><div class="sub" style="font-size:15px;margin-top:10px">${esc(O.data())}</div></div>`;
       case 'meteo':
@@ -177,6 +211,8 @@
 
   function ligarModulos(box) {
     box.onclick = ev => {
+      const fi = ev.target.closest('[data-ficheiro]');
+      if (fi) { ev.stopPropagation(); O.api.call('files:open', fi.dataset.ficheiro); return; }
       const pj = ev.target.closest('[data-projeto]');
       if (pj) { ev.stopPropagation(); O.abrirProjeto(pj.dataset.projeto, pj); return; }
       const ac = ev.target.closest('[data-acao]');
@@ -190,6 +226,10 @@
     const nota = O.$('[data-nota]', box);
     if (nota) nota.oninput = O.debounce(() => O.api.call('nota:guardar', O.S.espacoAtual, nota.value), 500);
     if (O.$('[data-meteo]', box)) O.api.call('meteo').then(m => { const el = O.$('[data-meteo-t]'); if (el) el.textContent = m ? `${m.temp}°` : '—'; });
+    const rec = O.$('[data-recentes]', box);
+    if (rec) O.api.call('files:recent', { limit: 4 }).then(l => {
+      rec.innerHTML = l.length ? l.map(f => `<button data-ficheiro="${esc(f.path)}" title="${esc(f.onde)}">${esc(f.nome)}</button>`).join('') : '<span class="sub">Os ficheiros que abrires aparecem aqui.</span>';
+    });
     if (O.$('[data-livre]', box)) O.api.call('space:state').then(s => { const el = O.$('[data-livre]'); if (el && s) el.textContent = O.gb(s.disk.livre) + ' GB livres'; });
   }
 
@@ -357,9 +397,9 @@
     const box = O.$('#resposta');
     const r = st.run; if (!r) { box.hidden = true; return; }
     box.hidden = false;
-    const passos = r.passos.length && !r.fim ? `<div>${[...new Set(r.passos)].slice(-3).map(p => `<span class="passo">${O.ic.claude({ s: 12, c: '#7cc8f5' })}${esc(p)}…</span>`).join('')}</div>` : '';
+    const passos = r.passos.length && !r.fim ? `<div>${[...new Set(r.passos)].slice(-3).map(p => `<span class="passo">${O.ic.claude({ s: 12, c: 'var(--acento)' })}${esc(p)}…</span>`).join('')}</div>` : '';
     box.innerHTML = `
-      <div class="cab"><span style="color:#7cc8f5">✦</span><span class="q">${esc(r.q)}</span>
+      <div class="cab"><span style="color:var(--acento)">✦</span><span class="q">${esc(r.q)}</span>
         ${r.fim ? `<button class="btn peq fantasma" data-novo>Nova pergunta</button>` : `<button class="btn peq" data-parar>Parar</button>`}
         <button class="ico-btn" style="width:32px;height:32px" aria-label="Fechar resposta" data-fechar-r>${O.ic.x({ s: 12 })}</button></div>
       <div class="corpo" aria-live="polite">${passos}${O.md(r.texto)}${!r.fim && !r.texto ? '<p style="color:var(--t2)">A pensar… <span class="cursor"></span></p>' : !r.fim ? '<span class="cursor"></span>' : ''}
