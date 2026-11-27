@@ -31,7 +31,7 @@
     if (alvo.app) {
       const id = alvo.app, a = S.apps[id];
       if (id === 'zeus' && O.zeus && O.zeus.instalado) {
-        if (O.plataforma === 'darwin' && O.S.definicoes.zeusDentro !== false) O.abrirPainel({ tipo: 'zeus-mac' }, deEl);
+        if (O.plataforma === 'darwin' && O.S.definicoes.zeusEncaixado === true) O.abrirPainel({ tipo: 'zeus-mac' }, deEl);
         else O.api.call('open', { app: 'zeus' });
         return;
       }

@@ -59,6 +59,8 @@ Debaixo da barra do Claude ficam os mosaicos das apps: **Zeus, Apolo e Ficheiros
 
 Cada espaço tem a sua **cor ambiente** (Oceano, Lavanda, Aurora, Floresta, Poente, Rubi, Areia, Grafite): ⋯ › Editar espaço e cor. Os espaços novos recebem uma cor ainda não usada.
 
+**Partilhar e Apagar**: no visor e no explorador (com algo selecionado) há "Partilhar" — no Mac abre o menu de partilha do sistema: Mail, Mensagens, AirDrop, Notas e as apps com extensão de partilha, como o WhatsApp — e "Apagar", que move para o Lixo depois de confirmar (⌘⌫).
+
 **Visor de documentos**: PDF, fotos, vídeo, áudio e texto abrem dentro do Olimpo (clique no ficheiro, ou Espaço no explorador); os outros documentos aparecem pela pré-visualização do Quick Look. ← → passam ao ficheiro seguinte; Esc fecha; "Abrir na app" está sempre à mão.
 
 **Ficheiros › Explorador**: favoritos, projetos e discos à esquerda; lista ou grelha; ordenar por nome, tamanho, data ou tipo; filtrar a pasta; selecionar vários (⌘ e ⇧); abrir, mudar o nome, pasta nova (⇧⌘N), copiar caminho, arrumar num projeto, perguntar ao Claude, mandar para o Lixo (⌘⌫, com confirmação); arrastar para outras apps; largar ficheiros na lista, numa pasta ou na barra lateral para os mover.
@@ -79,7 +81,7 @@ Cada espaço tem a sua **cor ambiente** (Oceano, Lavanda, Aurora, Floresta, Poen
 ### Diferenças em relação aos desenhos e ao brief
 
 - A grelha dos módulos tem **5 colunas** (o desenho do Editar fala em 4) para o ecrã principal ficar igual ao `Simplificado` (Zeus e Apolo largos, Entrada e Todas as apps empilhadas).
-- O **Zeus** é o Zeus instalado no Mac, com as tuas sessões e definições: o Olimpo abre-o, mostra os separadores dele no cartão e no Continuar, e manda-lhe os links clicados no Apolo e nas apps web (precisa do Zeus 0.27 ou mais recente). Com o Zeus 0.28 ou mais recente, o Zeus abre **dentro do Olimpo**, como o Apolo: a janela verdadeira do Zeus encaixa-se no painel, por baixo do cabeçalho do Olimpo (voltar e "Janela própria"); ao sair do painel volta ao tamanho de antes. Desliga-se em Definições. Só se o Zeus não estiver instalado é que o Olimpo usa o browser embutido.
+- O **Zeus** é o Zeus instalado no Mac, com as tuas sessões e definições: o Olimpo abre-o, mostra os separadores dele no cartão e no Continuar, e manda-lhe os links clicados no Apolo e nas apps web (precisa do Zeus 0.27 ou mais recente). Com o Zeus 0.28 ou mais recente, o Zeus abre **dentro do Olimpo**, como o Apolo: a janela verdadeira do Zeus encaixa-se no painel, por baixo do cabeçalho do Olimpo (voltar e "Janela própria"); ao sair do painel volta ao tamanho de antes. Liga-se em Definições (por omissão o Zeus abre na sua própria janela). Só se o Zeus não estiver instalado é que o Olimpo usa o browser embutido.
 - **Guardar no Apolo**: o Apolo não tem uma API conhecida, por isso o Claude escreve a nota, o Olimpo copia-a e abre o Apolo ao lado para a colar.
 - Módulos ainda sem dados (Compras, Tarefas, Música, Jornal, Agenda, Notícias, Finanças) aparecem no catálogo como "Em breve".
 - A barra flutuante usa vidro desenhado em CSS (mais opaco), não a vibrancy nativa do macOS.

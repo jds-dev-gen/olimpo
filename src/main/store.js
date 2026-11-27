@@ -43,7 +43,7 @@ function inicial() {
     zeus: { tabs: [], atual: {}, coluna: ['wa'] },
     definicoes: {
       apoloUrl: '',
-      zeusDentro: true,          // o Zeus instalado abre encaixado no painel do Olimpo (Zeus 0.28+)
+      zeusEncaixado: false,      // true: o Zeus instalado abre encaixado no painel do Olimpo (Zeus 0.28+); por omissão, janela própria
       modeloClaude: 'claude-opus-5-5',
       esforcoClaude: 'medium',
       arranque: true,

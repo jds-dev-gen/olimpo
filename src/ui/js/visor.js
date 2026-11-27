@@ -67,6 +67,8 @@
           ${n > 1 ? `<button class="ico-btn" data-v="ant" aria-label="Anterior (←)" title="Anterior (←)">${O.ic.esq({ s: 18 })}</button><button class="ico-btn" data-v="seg" aria-label="Seguinte (→)" title="Seguinte (→)">${O.ic.dir({ s: 18 })}</button>` : ''}
           <button class="btn peq" data-v="app">Abrir na app</button>
           <button class="btn peq fantasma" data-v="finder">Mostrar no Finder</button>
+          <button class="btn peq fantasma" data-v="partilhar" title="Mail, Mensagens, AirDrop, WhatsApp…">${O.ic.partilhar({ s: 15 })} Partilhar</button>
+          <button class="btn peq fantasma perigo" data-v="apagar" title="Mover para o Lixo (⌘⌫)">${O.ic.lixo({ s: 15 })} Apagar</button>
           <button class="btn peq fantasma" data-v="claude"><span style="color:var(--acento)">✦</span> Perguntar ao Claude</button>
           <button class="fechar" data-v="fechar" aria-label="Fechar (Esc)" style="width:38px;height:38px">${O.ic.x({ s: 14 })}</button>
         </div>
@@ -87,6 +89,16 @@
     O.$('[data-v="fechar"]', el).focus();
   }
 
+  /* Apagar = mover para o Lixo (com confirmação); o visor passa ao ficheiro seguinte. */
+  async function apagar(f) {
+    const ok = await O.lixo([f]);
+    if (!ok) return;
+    V.lista = V.lista.filter(x => x !== f);
+    if (!V.lista.length) { V.fechar(); return; }
+    V.i = Math.min(V.i, V.lista.length - 1);
+    desenhar();
+  }
+
   function ligar(el) {
     el.addEventListener('click', ev => {
       const b = ev.target.closest('[data-v]'); if (!b) return;
@@ -97,6 +109,8 @@
       else if (a === 'seg') { V.i = (V.i + 1) % V.lista.length; desenhar(); }
       else if (a === 'app') O.api.call('files:open', f.path);
       else if (a === 'finder') O.api.call('files:reveal', f.path);
+      else if (a === 'partilhar') O.partilhar([f.path], b);
+      else if (a === 'apagar') apagar(f);
       else if (a === 'claude') { V.fechar(); O.irPara('casa'); O.casa.perguntar(`Lê o ficheiro ${f.path} e diz-me em poucos pontos o que tem.`); }
     });
   }
@@ -105,6 +119,7 @@
     if (!V.aberto) return;
     const tag = (ev.target.tagName || '').toLowerCase();
     if (ev.key === 'Escape' || (ev.key === ' ' && tag !== 'video' && tag !== 'audio' && !ev.target.closest('.vs-texto'))) { ev.preventDefault(); ev.stopImmediatePropagation(); V.fechar(); return; }
+    if ((ev.key === 'Backspace' || ev.key === 'Delete') && (ev.metaKey || ev.ctrlKey) && !O.temFolha()) { ev.preventDefault(); ev.stopImmediatePropagation(); apagar(V.lista[V.i]); return; }
     if (ev.key === 'ArrowRight' && V.lista.length > 1 && tag !== 'video' && tag !== 'audio') { ev.preventDefault(); ev.stopImmediatePropagation(); V.i = (V.i + 1) % V.lista.length; desenhar(); }
     if (ev.key === 'ArrowLeft' && V.lista.length > 1 && tag !== 'video' && tag !== 'audio') { ev.preventDefault(); ev.stopImmediatePropagation(); V.i = (V.i - 1 + V.lista.length) % V.lista.length; desenhar(); }
   }, true);

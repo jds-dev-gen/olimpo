@@ -92,6 +92,7 @@
       { label: 'Ver no Olimpo', run: () => O.visor.abrir([f], 0) },
       { label: 'Abrir na app', run: () => O.api.call('files:open', f.path) },
       { label: 'Mostrar no Finder', run: () => O.api.call('files:reveal', f.path) },
+      { label: 'Partilhar…', run: () => O.partilhar([f.path], anchor) },
       ...(projs.length ? [{ label: 'Arrumar num projeto…', run: () => O.folhaArrumar(f) }] : []),
       '-',
       { label: 'Mover para o Lixo…', run: () => lixo([f]) }
@@ -99,13 +100,19 @@
   };
   async function lixo(items) {
     const ok = await O.confirmar({ titulo: items.length === 1 ? `Mover “${items[0].nome}” para o Lixo?` : `Mover ${items.length} itens para o Lixo?`, texto: 'Ficam no Lixo e podes recuperá-los.', lista: items.map(i => ({ nome: i.nome, meta: i.size ? O.bytes(i.size) : '' })), ok: 'Mover para o Lixo' });
-    if (!ok) return;
+    if (!ok) return false;
     const r = await O.api.call('files:trash', items.map(i => ({ path: i.path, size: i.size })));
     O.toast(r.erros.length ? 'Alguns itens não saíram: ' + r.erros[0] : `No Lixo — ${r.nota}.`);
     if (O.vista === 'ficheiros') render();
     if (O.painel && O.painel.tipo === 'projeto') O.projetoFicheiros();
+    return !r.erros.length;
   }
   O.lixo = lixo;
+  /* Partilhar: abre o menu de partilha junto ao botão (ou ao item) que o pediu. */
+  O.partilhar = (paths, el) => {
+    const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: innerWidth / 2, bottom: innerHeight / 2 };
+    O.api.call('files:partilhar', { paths, x: r.left, y: r.bottom + 4 });
+  };
 
   /* ================================================================ */
   /* Encontrar                                                         */
@@ -201,9 +208,10 @@
     const acum = [];
     const mig = partes.map((x, i) => { acum.push(x); const caminho = (p.startsWith('/') ? '/' : '') + acum.join('/'); return `<button data-ir="${esc(caminho)}">${esc(x === '~' ? 'Início' : x)}</button>${i < partes.length - 1 ? '<span aria-hidden="true">›</span>' : ''}`; }).join('');
     box.innerHTML = `<div class="migalhas" style="margin-bottom:10px"><button data-voltar>${O.ic.esq({ s: 14 })} Voltar</button><span aria-hidden="true">·</span>${mig}
-      <span style="flex:1"></span><button data-finder>Mostrar no Finder</button></div><div id="f-lista"><div class="vazio">A carregar…</div></div>`;
+      <span style="flex:1"></span><button data-finder>Mostrar no Finder</button><button data-partilhar>${O.ic.partilhar({ s: 14 })} Partilhar</button></div><div id="f-lista"><div class="vazio">A carregar…</div></div>`;
     O.$('[data-voltar]', box).onclick = () => { F.pasta = null; resultados(); };
     O.$('[data-finder]', box).onclick = () => O.api.call('files:reveal', p);
+    O.$('[data-partilhar]', box).onclick = ev => O.partilhar([p], ev.currentTarget);
     O.$$('[data-ir]', box).forEach(b => b.onclick = () => { F.pasta = b.dataset.ir; resultados(); });
     const l = await O.api.call('files:list', p);
     const lb = O.$('#f-lista'); if (!lb) return;

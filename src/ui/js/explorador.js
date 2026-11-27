@@ -36,6 +36,10 @@
               <button data-vista="lista" aria-pressed="${X.vista === 'lista'}" aria-label="Lista" title="Lista" style="padding:6px 10px;border-radius:9px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="stroke:currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
               <button data-vista="grelha" aria-pressed="${X.vista === 'grelha'}" aria-label="Grelha" title="Grelha" style="padding:6px 10px;border-radius:9px">${O.ic.grelha({ s: 16 })}</button>
             </div>
+            <span class="exp-selacoes" hidden>
+              <button class="btn peq fantasma" data-x="partilhar" title="Mail, Mensagens, AirDrop, WhatsApp…">${O.ic.partilhar({ s: 14 })} Partilhar</button>
+              <button class="btn peq fantasma perigo" data-x="apagar" title="Mover para o Lixo (⌘⌫)">${O.ic.lixo({ s: 14 })} Apagar</button>
+            </span>
             <button class="btn peq" data-x="nova" title="Pasta nova (⇧⌘N)">+ Pasta</button>
             <button class="ico-btn" data-x="mais" aria-label="Mais opções" style="width:34px;height:34px;border-radius:10px">${O.ic.mais({ s: 16 })}</button>
           </div>
@@ -114,6 +118,7 @@
     const l = X.vistos || [];
     const sel = l.filter(i => X.sel.has(i.path));
     const tam = sel.reduce((t, i) => t + (i.size || 0), 0);
+    const ac = O.$('.exp-selacoes', X.box); if (ac) ac.hidden = !sel.length;   // Partilhar e Apagar só com algo selecionado
     r.innerHTML = `<span>${l.length} ${l.length === 1 ? 'item' : 'itens'}${sel.length ? ` · ${sel.length} ${sel.length === 1 ? 'selecionado' : 'selecionados'}${tam ? ' (' + O.bytes(tam) + ')' : ''}` : ''}</span><span>${esc(curto(abs(X.pasta)))}</span>`;
   }
   function migalhas() {
@@ -188,6 +193,7 @@
       ...(f.kind !== 'pasta' ? [{ label: 'Abrir na app', run: () => lst.forEach(i => O.api.call('files:open', i.path)) }] : []),
       ...(um ? [{ label: 'Mudar o nome…', run: () => mudarNome(f) }] : []),
       { label: 'Mostrar no Finder', run: () => O.api.call('files:reveal', f.path) },
+      { label: 'Partilhar…', run: () => O.partilhar(lst.map(i => i.path), anchor) },
       ...(um ? [{ label: 'Copiar caminho', run: () => { O.api.call('copiar', f.path); O.toast('Caminho copiado.'); } }] : []),
       ...(O.S.projetos.length && um ? [{ label: 'Arrumar num projeto…', run: () => O.folhaArrumar(f) }] : []),
       ...(um && f.kind !== 'pasta' ? [{ label: 'Perguntar ao Claude sobre isto', run: () => { O.irPara('casa'); O.casa.perguntar(`Lê o ficheiro ${f.path} e diz-me em poucos pontos o que tem.`); } }] : []),
@@ -211,7 +217,7 @@
       const t = ev.target;
       const irB = t.closest('[data-ir]'); if (irB) { ir(irB.dataset.ir); return; }
       const x = t.closest('[data-x]');
-      if (x) { ({ atras, frente, cima, nova: novaPasta, mais: () => menuMais(x) })[x.dataset.x](); return; }
+      if (x) { ({ atras, frente, cima, nova: novaPasta, mais: () => menuMais(x), partilhar: () => O.partilhar(selecionados().map(i => i.path), x), apagar: () => lixo(selecionados()) })[x.dataset.x](); return; }
       const v = t.closest('[data-vista]'); if (v) { X.vista = v.dataset.vista; guardarPrefs(); O.$$('[data-vista]', box).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === X.vista))); desenhar(); return; }
       const o = t.closest('[data-ord]'); if (o) { if (X.ordem === o.dataset.ord) X.asc = !X.asc; else { X.ordem = o.dataset.ord; X.asc = o.dataset.ord === 'nome' || o.dataset.ord === 'tipo'; } guardarPrefs(); desenhar(); return; }
       const it = t.closest('.exp-it');

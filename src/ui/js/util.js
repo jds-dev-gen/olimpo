@@ -79,6 +79,7 @@ window.O = window.O || {};
     inteiro: (o) => sv('<rect x="3" y="4" width="18" height="16" rx="3"/>', o),
     lado: (o) => sv('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/>', o),
     lixo: (o) => sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', o),
+    partilhar: (o) => sv('<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>', o),
     finder: (o) => sv('<path d="M4 4h16v16H4z"/><path d="M12 4c-2 4-2 12 0 16M8 9v1M16 9v1M8 15c2.5 1.5 5.5 1.5 8 0"/>', o)
   };
 

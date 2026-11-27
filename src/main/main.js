@@ -10,7 +10,7 @@
  * As páginas web correm em sandbox, sem acesso ao Node. A interface só fala com este processo
  * pela ponte em src/preload/ui.js.
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, nativeImage, dialog, net, powerMonitor, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, nativeImage, dialog, net, powerMonitor, clipboard, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const P = require('./platform');
@@ -223,7 +223,7 @@ async function abrirNoZeus(url) {
   const z = zeusApp();
   if (z && P.isMac) {
     // dentro do Olimpo: o Zeus abre o separador em segundo plano e o painel encaixa-o
-    const dentro = store.get().definicoes.zeusDentro !== false;
+    const dentro = store.get().definicoes.zeusEncaixado === true;
     await P.run('/usr/bin/open', dentro ? ['-g', '-a', z.caminho, url] : ['-a', z.caminho, url]);
     if (dentro) showMain({ abrir: 'zeus' });
     setTimeout(refreshRunning, 800); return true;
@@ -269,7 +269,7 @@ async function openTarget(t) {
   if (id === 'zeus' && zeusApp()) {
     const z = zeusApp(), zi = zeusInfo();
     // dentro do Olimpo (como o Apolo): o painel pede ao Zeus que se encaixe
-    if (P.isMac && S.definicoes.zeusDentro !== false && !t.janela) { showMain({ abrir: 'zeus' }); return 'Aberto.'; }
+    if (P.isMac && S.definicoes.zeusEncaixado === true && !t.janela) { showMain({ abrir: 'zeus' }); return 'Aberto.'; }
     await apps.open(z, shell);
     activity.add(store, { tipo: 'zeus', id: 'zeus', titulo: zi.atual ? zi.atual.titulo : 'Browser', app: 'Zeus', alvo: { app: 'zeus' } });
     setTimeout(refreshRunning, 800);
@@ -538,6 +538,25 @@ function setupIPC() {
   });
   handle('files:open', p => openTarget({ ficheiro: p }));
   handle('files:reveal', p => shell.showItemInFolder(P.expand(p)));
+  /*
+   * Partilhar ficheiros: no Mac, o menu de partilha do sistema (Mail, Mensagens, AirDrop, Notas e as apps
+   * que têm extensão de partilha, como o WhatsApp). Noutros sistemas: email e copiar o caminho.
+   */
+  handle('files:partilhar', ({ paths, x, y } = {}) => {
+    const fp = (paths || []).map(P.expand).filter(p => { try { return fs.statSync(p).isFile() || fs.statSync(p).isDirectory(); } catch (e) { return false; } });
+    if (!fp.length || !win) return false;
+    const onde = { window: win, x: Math.round(+x || 0), y: Math.round(+y || 0) };
+    if (P.isMac) {
+      const { ShareMenu } = require('electron');
+      new ShareMenu({ filePaths: fp }).popup(onde);
+      return true;
+    }
+    Menu.buildFromTemplate([
+      { label: 'Enviar por email', click: () => { try { require('child_process').spawn('xdg-email', fp.flatMap(p => ['--attach', p]), { detached: true, stdio: 'ignore' }).unref(); } catch (e) { /* sem cliente de email */ } } },
+      { label: fp.length > 1 ? 'Copiar os caminhos' : 'Copiar o caminho', click: () => clipboard.writeText(fp.join('\n')) }
+    ]).popup(onde);
+    return true;
+  });
   handle('files:arrumar', async (p, projetoId) => {
     const pr = store.get().projetos.find(x => x.id === projetoId);
     if (!pr) throw new Error('Projeto inexistente');

@@ -189,7 +189,7 @@
         <label>Cache do DaVinci Resolve<span class="campo"><input name="davinci" value="${esc(S.ficheiros.cacheDaVinci || '')}" placeholder="Ex.: ~/Movies/CacheClip (o Olimpo também procura sozinho)"></span></label>
         <label>Atalho da barra do Claude<span class="campo"><input name="atalho" value="${esc(d.atalho)}"></span><span class="dica">Ex.: Alt+Space (⌥ Espaço). O Ctrl Espaço do Mac está ocupado pela troca de idioma.</span></label>
         <label>Atalho do Universo (trocar de app)<span class="campo"><input name="atalhoUniverso" value="${esc(d.atalhoUniverso || 'Alt+Tab')}"></span><span class="dica">Mantém ⌥, carrega Tab, empurra o rato na direção da app e larga ⌥. Um toque rápido volta à app anterior.</span></label>
-        <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="zeusDentro" ${d.zeusDentro !== false ? 'checked' : ''}> Abrir o meu Zeus dentro do Olimpo (como o Apolo)</label>
+        <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="zeusEncaixado" ${d.zeusEncaixado === true ? 'checked' : ''}> Abrir o meu Zeus dentro do Olimpo (como o Apolo)</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="optionUniverso" ${d.optionUniverso !== false ? 'checked' : ''}> Abrir o Universo com um toque no ⌥, ou mantendo ⌥ e mexendo o rato</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="cantoUniverso" ${d.cantoUniverso !== false ? 'checked' : ''}> Abrir o Universo ao encostar o rato ao canto inferior esquerdo</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="imagensContinuar" ${d.imagensContinuar !== false ? 'checked' : ''}> Mostrar no Continuar uma imagem do que está em cada app${O.plataforma === 'darwin' && O.gravacaoEcra !== 'granted' ? ' <span class="dica estado-mau">(para as apps do Mac, o macOS pede a autorização "Gravação do ecrã"; depois de a dar, reabre o Olimpo)</span>' : ''}</label>
@@ -210,7 +210,7 @@
       let apolo = x.apolo.value.trim(); if (apolo && !/^https?:\/\//.test(apolo)) apolo = 'https://' + apolo;
       await O.api.call('definicoes:guardar', {
         nome: x.nome.value,
-        definicoes: { zeusDentro: x.zeusDentro.checked, autoUpdate: x.autoUpdate.checked, atalhoUniverso: x.atalhoUniverso.value.trim() || 'Alt+Tab', cantoUniverso: x.cantoUniverso.checked, optionUniverso: x.optionUniverso.checked, imagensContinuar: x.imagensContinuar.checked, barra: x.barra.checked, apoloUrl: apolo, atalho: x.atalho.value.trim() || 'Alt+Space', modeloClaude: x.modelo.value, esforcoClaude: x.esforco.value, arranque: x.arranque.checked },
+        definicoes: { zeusEncaixado: x.zeusEncaixado.checked, autoUpdate: x.autoUpdate.checked, atalhoUniverso: x.atalhoUniverso.value.trim() || 'Alt+Tab', cantoUniverso: x.cantoUniverso.checked, optionUniverso: x.optionUniverso.checked, imagensContinuar: x.imagensContinuar.checked, barra: x.barra.checked, apoloUrl: apolo, atalho: x.atalho.value.trim() || 'Alt+Space', modeloClaude: x.modelo.value, esforcoClaude: x.esforco.value, arranque: x.arranque.checked },
         ficheiros: { entrada: x.entrada.value.split(',').map(s => s.trim()).filter(Boolean), entradaDias: Math.max(1, +x.dias.value || 14), pastaProjetos: x.projetos.value.trim() || '~/Projetos', cacheDaVinci: x.davinci.value.trim() }
       });
       O.fecharFolha(); O.toast('Guardado.');
