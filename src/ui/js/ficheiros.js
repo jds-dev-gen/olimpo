@@ -142,7 +142,8 @@
       if (n !== pedido) return;
       box.innerHTML = `<div class="rotulo2" style="margin-bottom:6px">${l.length} ${l.length === 1 ? 'resultado' : 'resultados'}</div>
         <div id="f-lista">${l.map(f => O.linhaFicheiro(f)).join('')}</div>
-        ${!l.length || F.q ? `<button class="btn fantasma" id="f-claude" style="margin-top:8px;text-align:left"><span style="color:var(--acento)">✦ </span>${l.length ? 'Não é nenhum destes? Pedir ao Claude para procurar pelo conteúdo' : 'Nada com esse nome. Pedir ao Claude para procurar pelo conteúdo?'}</button>` : ''}`;
+        ${!l.length && !F.q ? `<p class="vazio">Não encontrei ficheiros deste tipo nas tuas pastas.</p>` : ''}
+        ${F.q ? `<button class="btn fantasma" id="f-claude" style="margin-top:8px;text-align:left"><span style="color:var(--acento)">✦ </span>${l.length ? 'Não é nenhum destes? Pedir ao Claude para procurar pelo conteúdo' : 'Nada com esse nome. Pedir ao Claude para procurar pelo conteúdo?'}</button>` : ''}`;
       O.ligarFicheiros(O.$('#f-lista'), l);
       O.preencherMiniaturas(box);
       const c = O.$('#f-claude'); if (c) c.onclick = () => { O.irPara('casa'); O.casa.perguntar(`Procura nos meus ficheiros: ${F.q || CHIPS.find(x => x[0] === F.chip)[1]}`); };

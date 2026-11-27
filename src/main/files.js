@@ -97,6 +97,25 @@ async function describe(paths) {
 }
 
 /*
+ * Onde o Spotlight procura: as pastas do utilizador (Secretária, Documentos, Transferências, Imagens,
+ * Filmes, Música, projetos…), nunca a ~/Library. Procurar na pasta pessoal inteira enchia os
+ * resultados de ícones e caches de apps (sobretudo imagens e vídeos) e não sobrava nada de útil.
+ */
+let ondeCache = null, ondeT = 0;
+function ondeProcurar() {
+  if (ondeCache && Date.now() - ondeT < 60000) return ondeCache;
+  let dirs = [];
+  try {
+    dirs = fs.readdirSync(HOME, { withFileTypes: true })
+      .filter(d => d.isDirectory() && !d.name.startsWith('.') && !['Library', 'Applications', 'Public'].includes(d.name))
+      .map(d => path.join(HOME, d.name));
+  } catch (e) { /* sem acesso */ }
+  ondeCache = dirs.length ? dirs : [HOME]; ondeT = Date.now();
+  return ondeCache;
+}
+const onlyin = () => ondeProcurar().flatMap(d => ['-onlyin', d]);
+
+/*
  * Procurar ficheiros.
  *  q: texto (nome ou conteúdo); kind: doc|img|audio|video; hoje: bool; grandes: bool (+1 GB)
  */
@@ -109,16 +128,18 @@ async function search({ q = '', kind = null, hoje = false, grandes = false, limi
     if (grandes) conds.push('kMDItemFSSize > 1000000000');
     let paths = [];
     if (q) {
-      const byName = await mdfind(['-onlyin', HOME, [`kMDItemFSName == "*${mdq(q)}*"cdw`, ...conds].join(' && ')], { limit });
+      const byName = await mdfind([...onlyin(), [`kMDItemFSName == "*${mdq(q)}*"cdw`, ...conds].join(' && ')], { limit });
       paths = byName;
       if (conteudo && paths.length < limit && q.length > 2) {
         // por descrição/conteúdo (o Spotlight interpreta o texto)
-        const more = conds.length ? await mdfind(['-onlyin', HOME, [`kMDItemTextContent == "${mdq(q)}"cdw`, ...conds].join(' && ')], { limit: limit - paths.length })
-          : await mdfind(['-onlyin', HOME, '-interpret', q], { limit: limit - paths.length });
+        const more = conds.length ? await mdfind([...onlyin(), [`kMDItemTextContent == "${mdq(q)}"cdw`, ...conds].join(' && ')], { limit: limit - paths.length })
+          : await mdfind([...onlyin(), '-interpret', q], { limit: limit - paths.length });
         for (const p of more) if (!paths.includes(p)) paths.push(p);
       }
     } else if (conds.length) {
-      paths = await mdfind(['-onlyin', HOME, conds.join(' && ')], { limit: limit * 3 });
+      // só filtros (Imagens, Vídeo…): os mais recentes primeiro
+      if (!hoje) conds.push('kMDItemFSContentChangeDate >= $time.today(-730)');
+      paths = await mdfind([...onlyin(), conds.join(' && ')], { limit: limit * 10, timeout: 3000 });
     }
     paths = paths.filter(p => !p.split(path.sep).some(seg => seg.startsWith('.') || seg === 'Library'));
     const items = await describe(paths.slice(0, limit * 2));
