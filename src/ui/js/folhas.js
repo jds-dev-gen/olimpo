@@ -196,7 +196,7 @@
           <span class="dica" id="df-upd" style="flex:1"></span><button type="button" class="btn peq" data-upd>Procurar agora</button></div>
         ${mac ? `<div class="caixa" style="display:grid;gap:10px"><b style="font-weight:500">Secretária do Mac</b><span class="dica" style="font-size:13px">Esconde a Dock (a barra do Olimpo substitui-a) e os ícones da secretária. Podes desfazer aqui a qualquer momento.</span>
           <div class="linha"><button type="button" class="btn" data-limpar>Esconder Dock e secretária</button><button type="button" class="btn fantasma" data-desfazer>Desfazer</button></div></div>` : ''}
-        <div class="rodape-f"><button type="button" class="btn fantasma" data-sair>Sair do Olimpo</button><button class="btn prim">Guardar</button></div>
+        <div class="rodape-f"><div class="linha"><button type="button" class="btn fantasma" data-sair>Sair do Olimpo</button><button type="button" class="btn fantasma" data-registo>Ver registo de erros</button></div><button class="btn prim">Guardar</button></div>
       </form>`, { classe: 'alta' });
     O.$('#df', f).onsubmit = async ev => {
       ev.preventDefault();
@@ -221,6 +221,7 @@
     const des = O.$('[data-desfazer]', f);
     if (des) des.onclick = async () => { const r = await O.api.call('mac:limparSecretaria', true); O.toast(r.ok ? 'Dock e secretária de volta.' : 'Não consegui: ' + r.error); };
     O.$('[data-sair]', f).onclick = () => O.api.call('app:sair');
+    O.$('[data-registo]', f).onclick = () => O.api.call('app:registo');
   };
 
   /* ---------- menu ⋯ do ecrã principal ---------- */

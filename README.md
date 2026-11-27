@@ -21,6 +21,8 @@ npm start
 2. Confirma que **não** há `ANTHROPIC_API_KEY` no `~/.zshrc` ou `~/.zprofile` (as Definições do Olimpo avisam se houver). O Olimpo tira-a do ambiente do Claude de qualquer forma, para nunca usar a API paga por engano.
 3. Pronto: o Olimpo usa o Claude Code instalado no Mac através do Claude Agent SDK, no processo principal. O uso conta para o crédito do Agent SDK incluído no plano.
 
+O Claude corre num processo à parte: se falhar, o Olimpo continua aberto e mostra o erro. Os detalhes ficam em `olimpo.log` (Definições › Ver registo de erros).
+
 O Claude só é chamado para perguntas e pedidos. Tem ferramentas próprias e limitadas (procurar ficheiros, ver a Entrada, listar projetos, ver o espaço, abrir) e pode ler ficheiros só nas pastas do utilizador. Para mover ou mandar para o Lixo, **propõe** — quem confirma é o utilizador.
 
 ## Como se usa
@@ -53,7 +55,7 @@ O menu **⋯** ao lado dos espaços tem Editar espaço, Novo projeto, Acrescenta
 ### Diferenças em relação aos desenhos e ao brief
 
 - A grelha dos módulos tem **5 colunas** (o desenho do Editar fala em 4) para o ecrã principal ficar igual ao `Simplificado` (Zeus e Apolo largos, Entrada e Todas as apps empilhadas).
-- O **Zeus dentro do Olimpo** é um browser novo feito com o código do Zeus (separadores, sessões, Google). As sessões não são partilhadas com o Zeus instalado: da primeira vez é preciso entrar de novo nos sites.
+- O **Zeus** é o Zeus instalado no Mac, com as tuas sessões e definições: o Olimpo abre-o, mostra os separadores dele no cartão e no Continuar, e manda-lhe os links clicados no Apolo e nas apps web (precisa do Zeus 0.27 ou mais recente). Só se o Zeus não estiver instalado é que o Olimpo usa o browser embutido.
 - **Guardar no Apolo**: o Apolo não tem uma API conhecida, por isso o Claude escreve a nota, o Olimpo copia-a e abre o Apolo ao lado para a colar.
 - Módulos ainda sem dados (Compras, Tarefas, Música, Jornal, Agenda, Notícias, Finanças) aparecem no catálogo como "Em breve".
 - A barra flutuante usa vidro desenhado em CSS (mais opaco), não a vibrancy nativa do macOS.

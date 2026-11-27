@@ -39,6 +39,20 @@ let stopWatch = null;
 let summonedByShortcut = false;
 let updater = null;
 
+/* Registo de erros (olimpo.log na pasta de dados), para se perceber o que correu mal. */
+let logFile = null;
+function log(msg) {
+  const line = new Date().toISOString() + ' ' + String(msg) + '\n';
+  if (DEV) process.stdout.write(line);
+  if (!logFile) return;
+  try {
+    if (fs.existsSync(logFile) && fs.statSync(logFile).size > 2 * 1024 * 1024) fs.renameSync(logFile, logFile + '.1');
+    fs.appendFileSync(logFile, line);
+  } catch (e) { /* sem registo */ }
+}
+process.on('uncaughtException', e => log('uncaughtException: ' + (e && e.stack || e)));
+process.on('unhandledRejection', e => log('unhandledRejection: ' + (e && e.stack || e)));
+
 /* ------------------------------------------------------------------ */
 /* Janelas                                                             */
 /* ------------------------------------------------------------------ */
@@ -164,7 +178,8 @@ function dockState() {
   const e = store.espaco();
   const list = [];
   const push = (id, a) => {
-    const installed = a.tipo === 'mac' ? apps.installed().find(x => x.id === id) : null;
+    if (id === 'zeus' && zeusApp()) a = { nome: 'Zeus', tipo: 'mac' };
+    const installed = a.tipo === 'mac' ? (id === 'zeus' ? zeusApp() : apps.installed().find(x => x.id === id)) : null;
     const aberta = a.tipo === 'painel' || a.tipo === 'web' ? (panel.aberto === id || (panel.split && id === 'apolo') || webOpen(id)) : !!(installed && running.names.includes(installed.nome));
     const frente = a.tipo === 'mac' ? (!mainFocused && installed && running.front === installed.nome) : (panel.aberto === id && (mainFocused || dock && dock.isFocused()));
     list.push({ id, nome: a.nome, tipo: a.tipo, mark: (a.nome || '?')[0].toUpperCase(), aberta, frente: !!frente, caminho: installed ? installed.caminho : null });
@@ -177,6 +192,34 @@ function dockState() {
 const webOpen = id => !!(web && web.views.has('app:' + id));
 
 /* ------------------------------------------------------------------ */
+/* Zeus instalado no Mac                                               */
+/* ------------------------------------------------------------------ */
+const zeusApp = () => apps.installed().find(a => a.nome === 'Zeus') || null;
+function zeusInfo() {
+  const z = zeusApp();
+  const out = { instalado: !!z, caminho: z ? z.caminho : null, separadores: 0, atual: null, t: 0 };
+  if (!z) return out;
+  const f = path.join(P.isMac ? path.join(P.HOME, 'Library', 'Application Support') : path.join(P.HOME, '.config'), 'Zeus', 'zeus-state.json');
+  try {
+    const st = fs.statSync(f);
+    const zs = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const tabs = (zs.tabs || []).filter(t => t && /^https?:/.test(t.url || ''));
+    out.separadores = tabs.length;
+    const cur = tabs.find(t => t.id === zs.currentId) || tabs[tabs.length - 1];
+    if (cur) out.atual = { titulo: cur.title || cur.url, url: cur.url };
+    out.t = st.mtimeMs;
+  } catch (e) { /* o Zeus ainda não guardou nada */ }
+  return out;
+}
+/* Abre um endereço no Zeus instalado (ou, sem ele, no browser dentro do Olimpo). */
+async function abrirNoZeus(url) {
+  const z = zeusApp();
+  if (z && P.isMac) { await P.run('/usr/bin/open', ['-a', z.caminho, url]); setTimeout(refreshRunning, 800); return true; }
+  web.newTab({ url }); showMain({ abrir: 'zeus' });
+  return false;
+}
+
+/* ------------------------------------------------------------------ */
 /* Abrir coisas                                                        */
 /* ------------------------------------------------------------------ */
 async function openTarget(t) {
@@ -184,7 +227,7 @@ async function openTarget(t) {
   if (!t) return;
   if (t.espaco) { setEspaco(t.espaco); showMain({ casa: true }); return 'Espaço mudado.'; }
   if (t.acao) { showMain({ acao: t.acao }); return 'Feito.'; }
-  if (t.url) { web.newTab({ url: t.url }); showMain({ abrir: 'zeus' }); return 'Aberto no Zeus.'; }
+  if (t.url) { await abrirNoZeus(t.url); return 'Aberto no Zeus.'; }
   if (t.projeto) {
     const p = S.projetos.find(x => x.id === t.projeto || x.nome.toLowerCase() === String(t.projeto).toLowerCase());
     if (!p) return 'Não encontrei esse projeto.';
@@ -209,6 +252,13 @@ async function openTarget(t) {
     const k = Object.keys(S.apps).find(k => S.apps[k].nome.toLowerCase() === n);
     if (k) id = k;
     else { const m = apps.installed().find(a => a.nome.toLowerCase() === n || a.id === id); if (m) { t = { mac: m.id }; id = m.id; } }
+  }
+  if (id === 'zeus' && zeusApp()) {
+    const z = zeusApp(), zi = zeusInfo();
+    await apps.open(z, shell);
+    activity.add(store, { tipo: 'zeus', id: 'zeus', titulo: zi.atual ? zi.atual.titulo : 'Browser', app: 'Zeus', alvo: { app: 'zeus' } });
+    setTimeout(refreshRunning, 800);
+    return 'Aberto.';
   }
   const a = S.apps[id];
   if (a && (a.tipo === 'painel' || a.tipo === 'web')) {
@@ -312,6 +362,7 @@ function uiState() {
     versao: app.getVersion(),
     painel: panel,
     claude: claude.status(),
+    zeus: zeusInfo(),
     atualizacao: updater ? updater.status : null
   };
 }
@@ -335,7 +386,14 @@ function setupIPC() {
   handle('continuar', async () => {
     let recent = [];
     try { recent = await files.recent({ limit: 10 }); } catch (e) { /* sem Spotlight */ }
-    return activity.continuar(store.get(), recent);
+    const l = activity.continuar(store.get(), recent);
+    const zi = zeusInfo();
+    if (zi.atual && !l.some(x => x.tipo === 'zeus')) {
+      l.unshift({ id: 'zeus', tipo: 'zeus', mark: 'Z', app: 'Zeus', titulo: zi.atual.titulo, t: zi.t, alvo: { app: 'zeus' } });
+      l.sort((a, b) => (b.t || 0) - (a.t || 0));
+      l.length = Math.min(l.length, 5);
+    }
+    return l;
   });
 
   /* ---------- Claude ---------- */
@@ -501,6 +559,7 @@ function setupIPC() {
   handle('update:install', () => updater ? updater.install() : { ok: false });
   handle('mac:limparSecretaria', desfazer => limparSecretaria(desfazer));
   handle('app:esconder', () => { if (P.isMac) app.hide(); else if (win) win.minimize(); });
+  handle('app:registo', () => { if (logFile) shell.openPath(logFile); });
   handle('app:sair', () => { app.__quitting = true; app.quit(); });
   handle('app:atalhoUsado', () => { const v = summonedByShortcut; summonedByShortcut = false; return v; });
 
@@ -521,6 +580,7 @@ function setupIPC() {
   handle('dock:abrir', async (id) => {
     const a = store.get().apps[id];
     if (!a) return;
+    if (id === 'zeus' && zeusApp()) return openTarget({ app: 'zeus' });
     if (a.tipo === 'mac') return openTarget({ mac: id });
     showMain({ abrir: id });
   });
@@ -537,15 +597,20 @@ function setupIPC() {
 /* ------------------------------------------------------------------ */
 app.whenReady().then(() => {
   store = new Store(process.env.OLIMPO_DATA || undefined);
+  logFile = path.join(store.dir, 'olimpo.log');
+  log('Olimpo ' + app.getVersion() + ' a arrancar (' + process.platform + ' ' + process.arch + ', Electron ' + process.versions.electron + ')');
+  app.on('render-process-gone', (e, wc, d) => log('render-process-gone: ' + d.reason + ' ' + (wc && wc.getURL())));
+  app.on('child-process-gone', (e, d) => log('child-process-gone: ' + d.type + ' ' + d.reason + ' ' + (d.name || '')));
   space = new Space(store.dir, () => store.get().ficheiros);
   space.on(ev => sendAll('space', ev));
-  claude = new Claude({ store, space, dataDir: store.dir, onEvent: (runId, ev) => send('claude', { runId, ev }), openTarget });
+  claude = new Claude({ store, space, dataDir: store.dir, onEvent: (runId, ev) => { if (ev.type === 'error') log('claude erro: ' + ev.message); send('claude', { runId, ev }); }, openTarget, log });
   createWindow();
   web = new Web({
     win, store,
     onState: ev => {
       if (ev.type === 'state') send('web', ev.state);
       else if (ev.type === 'open-zeus') send('cmd', { abrir: 'zeus' });
+      else if (ev.type === 'link') abrirNoZeus(ev.url);
       else if (ev.type === 'focus-address') send('cmd', { endereco: true, novo: !!ev.newTab });
     },
     onActivity: it => activity.add(store, it)
@@ -585,5 +650,4 @@ app.on('window-all-closed', () => { if (!P.isMac) app.quit(); });
 // o Olimpo também abre ficheiros arrastados para o ícone (Mac)
 app.on('open-file', (e, p) => { e.preventDefault(); if (store) openTarget({ ficheiro: p }); });
 
-if (DEV) process.on('unhandledRejection', e => console.error('unhandledRejection', e));
 module.exports = { openTarget };

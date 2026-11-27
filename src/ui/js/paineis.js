@@ -182,7 +182,7 @@
         <span class="acoes">
           <button class="navb" data-nav="back" data-key="app:${esc(id)}" aria-label="Voltar" ${info.back ? '' : 'disabled'}>${O.ic.esq({ s: 18 })}</button>
           <button class="navb" data-nav="reload" data-key="app:${esc(id)}" aria-label="Recarregar">${O.ic.recarregar({ s: 16 })}</button>
-          ${id === 'apolo' ? `<button class="btn peq" data-z="zeus-lado">Zeus ao lado</button>` : ''}
+          ${id === 'apolo' && !(O.zeus && O.zeus.instalado) ? `<button class="btn peq" data-z="zeus-lado">Zeus ao lado</button>` : ''}
         </span></div>
       <div class="pagina" style="flex:1" ${url ? `data-view="app:${esc(id)}"` : ''}>${url ? '' : (id === 'apolo' ? semApolo() : '<div class="aviso">Esta app não tem endereço.</div>')}</div>
     </section>`;

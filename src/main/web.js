@@ -208,9 +208,9 @@ class Web {
       if (popup) {
         return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, parent: this.win, autoHideMenuBar: true, backgroundColor: '#ffffff', webPreferences: { session: wc.session, sandbox: true, contextIsolation: true } } };
       }
-      // links das apps e dos separadores abrem num separador novo do Zeus
-      this.newTab({ url, activate: disposition !== 'background-tab' });
-      this.onState({ type: 'open-zeus' });
+      // links: num separador do browser do Olimpo, se vierem dele; das apps (Apolo…), para o Zeus instalado
+      if (isTab) { this.newTab({ url, activate: disposition !== 'background-tab' }); this.onState({ type: 'open-zeus' }); }
+      else this.onState({ type: 'link', url });
       return { action: 'deny' };
     });
     wc.on('did-create-window', child => { child.webContents.on('did-start-navigation', d => { if (d.isMainFrame) googleUA(child.webContents, d.url); }); });
@@ -251,7 +251,7 @@ class Web {
   menu(wc, p) {
     const items = [];
     if (p.linkURL) {
-      items.push({ label: 'Abrir num separador novo', click: () => { this.newTab({ url: p.linkURL, activate: false }); } });
+      items.push({ label: 'Abrir no Zeus', click: () => this.onState({ type: 'link', url: p.linkURL }) });
       items.push({ label: 'Copiar endereço do link', click: () => clipboard.writeText(p.linkURL) });
       items.push({ type: 'separator' });
     }

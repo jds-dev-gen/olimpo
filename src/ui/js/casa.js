@@ -119,7 +119,7 @@
     const S = O.S, a = S.apps[id] || {};
     const peq = t === 'P';
     if (id === 'zeus') {
-      const n = (O.webState && O.webState.tabs ? O.webState.tabs.length : 0);
+      const n = O.zeus && O.zeus.instalado ? O.zeus.separadores : (O.webState && O.webState.tabs ? O.webState.tabs.length : 0);
       const sub = n ? `Browser · ${n} ${n === 1 ? 'separador aberto' : 'separadores abertos'}` : 'Browser';
       return `<button class="cartao vidro ol-t ${peq ? 'peq' : ''}" data-abrir="zeus" aria-label="Abrir Zeus">
         <span class="icone">${O.ic.zeus({ s: 26, c: '#7cc8f5' })}</span>

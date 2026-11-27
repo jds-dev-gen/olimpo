@@ -125,10 +125,31 @@ test('Claude: só lê nas pastas do utilizador e só propõe (nunca move nem apa
   assert.ok(!c.allowed(path.join(HOME, '.ssh', 'id_ed25519')));
   assert.ok(!c.allowed('/etc/passwd'));
   assert.ok(!c.allowed(path.join(HOME, 'Library', 'Mail')));
-  const can = c.canUseTool();
+  const can = async (t, i) => c.permitir(t, i);
   assert.equal((await can('Read', { file_path: '/etc/hosts' })).behavior, 'deny');
   assert.equal((await can('Read', { file_path: path.join(HOME, 'Documents', 'a.md') })).behavior, 'allow');
   assert.equal((await can('Bash', { command: 'rm -rf ~' })).behavior, 'deny');
   assert.equal((await can('Write', { file_path: path.join(HOME, 'Documents', 'a.md') })).behavior, 'deny');
   assert.equal((await can('mcp__olimpo__propor_lixo', {})).behavior, 'allow');
+});
+
+test('Claude: as ferramentas e as permissões respondem ao processo à parte', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'olimpo-data-'));
+  const store = new Store(dir);
+  store.change(s => { s.projetos.push({ id: 'pp', nome: 'Podcast Plus', espaco: 'trabalho', pasta: '~/Projetos/Podcast Plus' }); });
+  const evs = [];
+  const c = new Claude({ store, space: { node: () => null }, dataDir: dir, onEvent: (r, e) => evs.push(e), openTarget: async () => '' });
+  const sent = [];
+  c.worker = { postMessage: m => sent.push(m) };
+  await c.fromWorker({ type: 'rpc', id: 1, method: 'tool', args: { name: 'listar_projetos', args: {} } });
+  assert.equal(sent[0].type, 'rpc-ok');
+  assert.match(sent[0].result, /Podcast Plus/);
+  await c.fromWorker({ type: 'rpc', id: 2, method: 'permitir', args: { toolName: 'Bash', input: {} } });
+  assert.equal(sent[1].result.behavior, 'deny');
+  await c.fromWorker({ type: 'rpc', id: 3, method: 'tool', args: { name: 'nao_existe', args: {} } });
+  assert.equal(sent[2].type, 'rpc-erro');
+  await c.fromWorker({ type: 'rpc', id: 4, method: 'tool', args: { name: 'propor_mover', args: { itens: [{ caminho: path.join(HOME, 'Downloads', 'Guião.docx'), projeto: 'Podcast Plus' }] } } });
+  assert.match(sent[3].result, /Proposta/);
+  assert.equal(evs[0].type, 'proposta');
+  assert.ok(fs.existsSync(path.join(HOME, 'Downloads', 'Guião.docx')), 'só propõe, não move');
 });
