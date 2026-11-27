@@ -63,7 +63,7 @@ Cada espaço tem a sua **cor ambiente** (Oceano, Lavanda, Aurora, Floresta, Poen
 
 **Visor de documentos**: PDF, fotos, vídeo, áudio e texto abrem dentro do Olimpo (clique no ficheiro, ou Espaço no explorador); os outros documentos aparecem pela pré-visualização do Quick Look. ← → passam ao ficheiro seguinte; Esc fecha; "Abrir na app" está sempre à mão.
 
-**Ficheiros › Explorador**: favoritos, projetos e discos à esquerda; lista ou grelha; ordenar por nome, tamanho, data ou tipo; filtrar a pasta; selecionar vários (⌘ e ⇧); abrir, mudar o nome, pasta nova (⇧⌘N), copiar caminho, arrumar num projeto, perguntar ao Claude, mandar para o Lixo (⌘⌫, com confirmação); arrastar para outras apps; largar ficheiros na lista, numa pasta ou na barra lateral para os mover.
+**Ficheiros › Explorador**: separadores de pastas em cima, como no Windows (⌘T novo, ⌘W fechar, ⌃Tab passa ao seguinte, clique do meio numa pasta abre-a num separador novo). Arrastar ficheiros para um separador move-os para a pasta dele; a pairar por cima, o separador abre-se para largar numa subpasta.  favoritos, projetos e discos à esquerda; lista ou grelha; ordenar por nome, tamanho, data ou tipo; filtrar a pasta; selecionar vários (⌘ e ⇧); abrir, mudar o nome, pasta nova (⇧⌘N), copiar caminho, arrumar num projeto, perguntar ao Claude, mandar para o Lixo (⌘⌫, com confirmação); arrastar para outras apps; largar ficheiros na lista, numa pasta ou na barra lateral para os mover.
 
 ## O que está feito (fases do brief)
 

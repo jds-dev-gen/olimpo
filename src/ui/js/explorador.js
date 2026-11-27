@@ -3,12 +3,59 @@
  * Explorador de ficheiros (separador "Explorador" dos Ficheiros), para precisar o menos possível do Finder:
  * barra lateral (favoritos, projetos, discos), caminho, lista ou grelha, ordenar, selecionar vários,
  * abrir, mudar o nome, criar pasta, arrastar para outras apps, largar ficheiros para mover e mandar para o Lixo.
+ * Separadores (como no Explorador do Windows): várias pastas abertas em cima; arrastar ficheiros para um
+ * separador move-os para a pasta dele (e, a pairar um instante, o separador abre-se para largar numa subpasta).
  */
 (() => {
   const O = window.O, esc = O.esc;
   const X = O.exp = { pasta: '~', atras: [], frente: [], sel: new Set(), ancora: null, vista: 'lista', ordem: 'nome', asc: true, ocultos: false, filtro: '', itens: [], discos: [] };
   try { const v = JSON.parse(localStorage.getItem('olimpo-explorador') || '{}'); Object.assign(X, { vista: v.vista || 'lista', ordem: v.ordem || 'nome', asc: v.asc !== false }); } catch (e) { /* sem preferências */ }
   const guardarPrefs = () => { try { localStorage.setItem('olimpo-explorador', JSON.stringify({ vista: X.vista, ordem: X.ordem, asc: X.asc })); } catch (e) { /* ok */ } };
+
+  /* ---------- separadores ---------- */
+  X.tabs = [{ pasta: '~', atras: [], frente: [], filtro: '' }]; X.ativa = 0;
+  try {
+    const t = JSON.parse(localStorage.getItem('olimpo-explorador-tabs') || 'null');
+    if (t && Array.isArray(t.tabs) && t.tabs.length) { X.tabs = t.tabs.slice(0, 12).map(p => ({ pasta: String(p), atras: [], frente: [], filtro: '' })); X.ativa = Math.min(Math.max(0, t.ativa | 0), X.tabs.length - 1); X.pasta = X.tabs[X.ativa].pasta; }
+  } catch (e) { /* sem separadores guardados */ }
+  const guardarTabs = () => { try { localStorage.setItem('olimpo-explorador-tabs', JSON.stringify({ tabs: X.tabs.map(t => t.pasta), ativa: X.ativa })); } catch (e) { /* ok */ } };
+  const tabAtual = () => Object.assign(X.tabs[X.ativa], { pasta: X.pasta, atras: X.atras, frente: X.frente, filtro: X.filtro });
+  function activar(i) {
+    if (i < 0 || i >= X.tabs.length) return;
+    if (i !== X.ativa) {
+      tabAtual();
+      X.ativa = i;
+      const t = X.tabs[i];
+      Object.assign(X, { pasta: t.pasta, atras: t.atras, frente: t.frente, filtro: t.filtro || '' });
+      X.sel = new Set(); X.ancora = null;
+      const f = X.box && O.$('.exp-filtro input', X.box); if (f) f.value = X.filtro;
+    }
+    carregar();   // volta a ler: outro separador pode ter mexido nesta pasta
+  }
+  function novoTab(pasta, emFundo) {
+    tabAtual();
+    X.tabs.splice(X.ativa + 1, 0, { pasta: pasta || '~', atras: [], frente: [], filtro: '' });
+    if (emFundo) { tabs(); guardarTabs(); O.toast('Aberta num separador novo.'); } else activar(X.ativa + 1);
+  }
+  function fecharTab(i) {
+    if (X.tabs.length < 2) return;
+    tabAtual();
+    X.tabs.splice(i, 1);
+    if (i < X.ativa || X.ativa >= X.tabs.length) X.ativa = Math.max(0, X.ativa - (i < X.ativa ? 1 : 0));
+    if (X.ativa >= X.tabs.length) X.ativa = X.tabs.length - 1;
+    const t = X.tabs[X.ativa];
+    Object.assign(X, { pasta: t.pasta, atras: t.atras, frente: t.frente, filtro: t.filtro || '' }); X.sel = new Set();
+    carregar();
+  }
+  function tabs() {
+    const el = X.box && O.$('.exp-tabs', X.box); if (!el) return;
+    tabAtual();
+    el.innerHTML = X.tabs.map((t, i) => `<div class="exp-tab" role="tab" aria-selected="${i === X.ativa}" data-tab="${i}" title="${esc(curto(abs(t.pasta)))}" tabindex="${i === X.ativa ? 0 : -1}">
+        ${O.ic.pasta({ s: 14 })}<span>${esc(nomeDe(t.pasta))}</span>
+        ${X.tabs.length > 1 ? `<button class="exp-tab-x" data-tabx="${i}" aria-label="Fechar o separador ${esc(nomeDe(t.pasta))}" title="Fechar (⌘W)">×</button>` : ''}
+      </div>`).join('') + `<button class="exp-tab-novo" data-tabnovo aria-label="Separador novo" title="Separador novo (⌘T)">+</button>`;
+    guardarTabs();
+  }
 
   const FAV = () => [
     ['Início', '~'], ['Secretária', '~/Desktop'], ['Documentos', '~/Documents'], ['Transferências', '~/Downloads'],
@@ -26,6 +73,7 @@
       box.innerHTML = `<div class="exp ol-in">
         <aside class="exp-lado" aria-label="Sítios"></aside>
         <section class="exp-main">
+          <div class="exp-tabs" role="tablist" aria-label="Separadores de pastas"></div>
           <div class="exp-barra">
             <button class="navb" data-x="atras" aria-label="Voltar" title="Voltar (⌘[)">${O.ic.esq({ s: 18 })}</button>
             <button class="navb" data-x="frente" aria-label="Avançar" title="Avançar (⌘])">${O.ic.dir({ s: 18 })}</button>
@@ -75,7 +123,7 @@
     if (n !== pedido) return;
     X.itens = itens;
     for (const p of [...X.sel]) if (!itens.some(i => i.path === p)) X.sel.delete(p);
-    migalhas(); lado(); desenhar();
+    migalhas(); lado(); tabs(); desenhar();
   }
 
   function ordenados() {
@@ -190,6 +238,7 @@
     const um = lst.length === 1;
     O.menu(anchor, [
       { label: um && f.kind === 'pasta' ? 'Abrir pasta' : 'Ver no Olimpo', run: () => lst.forEach(abrirItem) },
+      ...(um && f.kind === 'pasta' ? [{ label: 'Abrir num separador novo', run: () => novoTab(f.path) }] : []),
       ...(f.kind !== 'pasta' ? [{ label: 'Abrir na app', run: () => lst.forEach(i => O.api.call('files:open', i.path)) }] : []),
       ...(um ? [{ label: 'Mudar o nome…', run: () => mudarNome(f) }] : []),
       { label: 'Mostrar no Finder', run: () => O.api.call('files:reveal', f.path) },
@@ -213,6 +262,50 @@
   /* ---------- eventos ---------- */
   function ligar() {
     const box = X.box, lista = O.$('.exp-lista', box);
+    // separadores: clicar, fechar, novo; clique do meio fecha
+    const tb = O.$('.exp-tabs', box);
+    tb.onclick = ev => {
+      ev.stopPropagation();
+      const x = ev.target.closest('[data-tabx]'); if (x) { fecharTab(+x.dataset.tabx); return; }
+      if (ev.target.closest('[data-tabnovo]')) { novoTab('~'); return; }
+      const t = ev.target.closest('[data-tab]'); if (t) activar(+t.dataset.tab);
+    };
+    tb.onauxclick = ev => { const t = ev.target.closest('[data-tab]'); if (t && ev.button === 1) { ev.preventDefault(); fecharTab(+t.dataset.tab); } };
+    tb.ondblclick = ev => { if (!ev.target.closest('[data-tab],[data-tabnovo]')) novoTab('~'); };
+    tb.onkeydown = ev => {
+      const t = ev.target.closest('[data-tab]'); if (!t) return;
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); const n = X.tabs.length; activar((X.ativa + (ev.key === 'ArrowRight' ? 1 : -1) + n) % n); requestAnimationFrame(() => { const a = O.$('.exp-tab[aria-selected="true"]', tb); if (a) a.focus(); }); }
+    };
+    // largar ficheiros num separador: move para a pasta dele; a pairar ~0,7 s, o separador abre-se
+    let pairar = null, pairarEm = null;
+    const limparTabs = () => { clearTimeout(pairar); pairar = null; pairarEm = null; O.$$('.exp-tab.alvo', tb).forEach(x => x.classList.remove('alvo')); };
+    tb.addEventListener('dragover', ev => {
+      const t = ev.target.closest('[data-tab]');
+      if (!t) { limparTabs(); return; }
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'move';
+      O.$$('.exp-tab', tb).forEach(x => x.classList.toggle('alvo', x === t));
+      const i = +t.dataset.tab;
+      if (pairarEm !== i) { clearTimeout(pairar); pairarEm = i; if (i !== X.ativa) pairar = setTimeout(() => { activar(i); }, 700); }
+    });
+    tb.addEventListener('dragleave', ev => { if (!tb.contains(ev.relatedTarget)) limparTabs(); });
+    tb.addEventListener('drop', ev => {
+      const t = ev.target.closest('[data-tab]'); if (!t) return;
+      ev.preventDefault();
+      limparTabs();
+      const dest = abs(X.tabs[+t.dataset.tab].pasta);
+      let paths = X.arrastar || [...(ev.dataTransfer.files || [])].map(fl => O.api.pathOf(fl)).filter(Boolean);
+      paths = paths.filter(p => p !== dest && p.replace(/\/[^/]+$/, '') !== dest);
+      X.arrastar = null;
+      if (paths.length) mover(paths, dest);
+    });
+    // clique do meio numa pasta: abre-a num separador novo (em fundo)
+    lista.addEventListener('auxclick', ev => {
+      if (ev.button !== 1) return;
+      const it = ev.target.closest('.exp-it'); const f = it && X.vistos[+it.dataset.i];
+      if (f && f.kind === 'pasta') { ev.preventDefault(); novoTab(f.path, true); }
+    });
+
     box.onclick = ev => {
       const t = ev.target;
       const irB = t.closest('[data-ir]'); if (irB) { ir(irB.dataset.ir); return; }
@@ -249,6 +342,12 @@
     // teclado: setas, Enter abre, ⌘↑ sobe, ⌘⌫ Lixo, ⌘A tudo, escrever = filtrar
     lista.onkeydown = ev => {
       const mod = ev.metaKey || ev.ctrlKey;
+      // separadores: ⌘T novo, ⌘W fechar, ⌃Tab / ⌃⇧Tab e ⌘⇧] / ⌘⇧[ para passar de um ao outro
+      if (mod && ev.key.toLowerCase() === 't') { ev.preventDefault(); const s = selecionados(); novoTab(s.length === 1 && s[0].kind === 'pasta' ? s[0].path : '~'); return; }
+      if (mod && ev.key.toLowerCase() === 'w' && X.tabs.length > 1) { ev.preventDefault(); fecharTab(X.ativa); return; }
+      if ((ev.ctrlKey && ev.key === 'Tab') || (ev.metaKey && ev.shiftKey && (ev.key === '}' || ev.key === '{' || ev.key === ']' || ev.key === '['))) {
+        ev.preventDefault(); const n = X.tabs.length; const atras = ev.key === 'Tab' ? ev.shiftKey : (ev.key === '{' || ev.key === '['); activar((X.ativa + (atras ? -1 : 1) + n) % n); return;
+      }
       if (ev.key === 'ArrowUp' && mod) { ev.preventDefault(); cima(); }
       else if (ev.key === 'ArrowDown' && mod) { ev.preventDefault(); selecionados().forEach(abrirItem); }
       else if (ev.key === 'ArrowDown' || (ev.key === 'ArrowRight' && X.vista === 'grelha')) { ev.preventDefault(); mover1(X.vista === 'grelha' && ev.key === 'ArrowDown' ? colunas() : 1, ev.shiftKey); }
