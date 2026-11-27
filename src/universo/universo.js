@@ -98,7 +98,7 @@
     });
     html += `<div class="sol" data-sol>${SOL}OLIMPO</div><div class="ficheiros">${ficheirosHTML(m.ficheiros || [])}</div>`;
     const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : st.modo === 'toque' ? 'aponta e clica, ou toca ⌥ · setas e Enter · Esc fecha' : 'clica na app · Esc fecha';
-    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}</div>`;
+    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}${m.semAcesso ? '<br><span class="aviso-doc">documentos abertos: falta a autorização de Acessibilidade</span>' : ''}</div>`;
     roda.innerHTML = html;
     apontar();
   }

@@ -18,6 +18,8 @@
       const list = [];
       // o visor de documentos (PDF) tapa tudo o resto
       if (O.visor && O.visor.aberto) {
+        // uma confirmação ou um menu por cima do visor: o PDF (vista à parte) esconde-se para não os tapar
+        if (O.temFolha() || O._menu) { O.api.call('web:layout', []); return; }
         O.$$('#visor [data-view]').forEach(el => { const r = el.getBoundingClientRect(); if (r.width > 10) list.push({ key: el.dataset.view, rect: { x: r.left, y: r.top, width: r.width, height: r.height }, radius: 12 }); });
         O.api.call('web:layout', list);
         return;

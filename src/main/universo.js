@@ -24,14 +24,18 @@ const { kindOf, extOf } = require('./files');
  */
 const JXA_DOCS = [
   "const se = Application('System Events');",
-  "const ps = se.applicationProcesses.whose({ backgroundOnly: false });",
-  "const nomes = ps.name(); const out = []; let negado = false;",
-  "for (let i = 0; i < nomes.length; i++) {",
-  "  if (nomes[i] === 'Olimpo' || nomes[i] === 'Finder') continue;",
-  "  try { const d = ps[i].windows.attributes.byName('AXDocument').value(); d.forEach(u => { if (u) out.push(nomes[i] + '\t' + u); }); }",
-  "  catch (e) { if (/assistive|acess|-25211|-1719/i.test(String(e))) negado = true; }",
+  "const out = []; let negado = false, apps = 0;",
+  "const nega = e => { if (/assistive|acessibilidade|-25211|-1719|not allowed/i.test(String(e))) negado = true; };",
+  "let procs = [];",
+  "try { procs = se.processes.whose({ backgroundOnly: false })(); } catch (e) { nega(e); }",
+  "for (const p of procs) {",
+  "  let nome; try { nome = p.name(); } catch (e) { continue; }",
+  "  if (nome === 'Olimpo' || nome === 'Finder' || nome === 'Electron') continue;",
+  "  let ws; try { ws = p.windows(); } catch (e) { nega(e); continue; }",
+  "  apps++;",
+  "  for (const w of ws) { try { const d = w.attributes.byName('AXDocument').value(); if (d) out.push(nome + '\\t' + d); } catch (e) { nega(e); } }",
   "}",
-  "(negado && !out.length ? 'SEM-ACESSO\n' : '') + out.join('\n');"
+  "(negado && !out.length ? 'SEM-ACESSO\\n' : '') + 'APPS ' + apps + '\\n' + out.join('\\n');"
 ].join('\n');
 const COR_TIPO = { doc: '#46b48c', img: '#d98fb0', video: '#4fa9dc', audio: '#8c82e6', apps: '#7a8194', outros: '#c7a35a' };
 
@@ -54,9 +58,17 @@ class Universo {
   /* Lê os documentos abertos e dá a cada um o seu espaço (o de onde foi aberto pelo Olimpo, ou o atual). */
   async lerDocs() {
     if (!P.isMac) return this.docs;
+    if (this.lendo) return this.lendo;   // uma leitura de cada vez
+    this.lendo = this._lerDocs().finally(() => { this.lendo = null; });
+    return this.lendo;
+  }
+  async _lerDocs() {
     let out = '';
-    try { out = await P.run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_DOCS], { timeout: 6000 }); } catch (e) { return this.docs; }
+    try { out = await P.run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_DOCS], { timeout: 20000 }); }
+    catch (e) { this.log('documentos abertos: ' + String(e.message || e).slice(0, 200)); return this.docs; }
+    const antes = this.semAcesso;
     this.semAcesso = /^SEM-ACESSO/.test(out);
+    if (this.semAcesso !== antes || !this.docsLog) { this.docsLog = true; this.log('documentos abertos: ' + (this.semAcesso ? 'sem autorização de Acessibilidade' : (String(out).match(/APPS (\d+)/) || [])[1] + ' apps vistas')); }
     const docs = [];
     for (const l of String(out).split('\n')) {
       const i = l.indexOf('\t'); if (i < 0) continue;
@@ -75,6 +87,7 @@ class Universo {
     }
     for (const p of [...this.docEspaco.keys()]) if (!docs.some(d => d.path === p)) this.docEspaco.delete(p);   // fechado: esquece
     this.docs = docs;
+    if (docs.length && !this.docsVistos) { this.docsVistos = true; this.log('documentos abertos: ' + docs.length + ' encontrados'); }
     return docs;
   }
   /* De 90 em 90 s, para que cada documento fique no espaço onde foi aberto (e não onde se abriu o Universo). */
@@ -148,7 +161,7 @@ class Universo {
       const k = kindOf(d.path), ext = extOf(d.path);
       return { id: 'ficheiro:' + d.path, path: d.path, nome: path.basename(d.path), ext: (ext || '?').slice(0, 4).toUpperCase(), cor: COR_TIPO[k] || COR_TIPO.outros, app: d.app };
     });
-    return { planetas, ficheiros, espaco: e.nome, cor: e.cor || 'oceano', espacos: S.espacos.length, anterior };
+    return { planetas, ficheiros, semAcesso: this.semAcesso, espaco: e.nome, cor: e.cor || 'oceano', espacos: S.espacos.length, anterior };
   }
 
   async abrir(modo, ponto) {

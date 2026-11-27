@@ -10,7 +10,7 @@
  * As páginas web correm em sandbox, sem acesso ao Node. A interface só fala com este processo
  * pela ponte em src/preload/ui.js.
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, nativeImage, dialog, net, powerMonitor, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, nativeImage, dialog, net, powerMonitor, clipboard, Menu, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const P = require('./platform');
@@ -692,6 +692,15 @@ function setupIPC() {
   });
   handle('dock:state', () => dockState());
   handle('universo:oculto', () => { universo.oculto(); });
+  /* Acessibilidade (Mac): precisa dela para ver os documentos abertos nas apps. */
+  handle('sistema:acessibilidade', async pedir => {
+    if (!P.isMac) return { ok: true, mac: false };
+    let ok = false;
+    try { ok = systemPreferences.isTrustedAccessibilityClient(!!pedir); } catch (e) { /* ok */ }
+    if (pedir && !ok) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
+    if (ok) universo.lerDocs().catch(() => {});
+    return { ok, mac: true, docs: universo.docs.length, semAcesso: universo.semAcesso };
+  });
   // Zeus instalado encaixado no painel: o retângulo vem em pontos da janela do Olimpo
   handle('zeus:encaixar', async rect => {
     if (!P.isMac || !zeusApp() || !win) return { ok: false, motivo: 'sem-zeus' };
@@ -774,7 +783,21 @@ app.whenReady().then(() => {
     running: () => running,
     preload: path.join(__dirname, '..', 'preload', 'ui.js')
   });
-  universo.aposAbrir = () => { if (P.isMac) Promise.all([refreshRunning(), universo.lerDocs()]).then(() => universo.atualizar()).catch(() => {}); };
+  universo.aposAbrir = () => {
+    if (!P.isMac) return;
+    refreshRunning().then(() => universo.atualizar()).catch(() => {});
+    universo.lerDocs().then(() => universo.atualizar()).catch(() => {});
+  };
+  // uma vez por versão: se faltar a Acessibilidade, o Mac mostra o pedido (e o Olimpo passa a estar na lista)
+  if (!TEST && P.isMac) {
+    try {
+      const v = app.getVersion();
+      if (!systemPreferences.isTrustedAccessibilityClient(false) && store.get().pedidoAcessibilidade !== v) {
+        store.change(s => { s.pedidoAcessibilidade = v; });
+        setTimeout(() => { try { systemPreferences.isTrustedAccessibilityClient(true); } catch (e) { /* ok */ } }, 4000);
+      }
+    } catch (e) { /* ok */ }
+  }
   if (!TEST) { universo.criar(); universo.vigiarDocs(); universo.canto(store.get().definicoes.cantoUniverso !== false); universo.option(store.get().definicoes.optionUniverso !== false); }
   updater = new Updater({
     getRepo: () => (PKG.olimpo && PKG.olimpo.updateRepo) || '',

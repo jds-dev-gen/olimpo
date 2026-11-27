@@ -51,6 +51,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
   transition: width .18s var(--suave), transform .18s var(--suave); }
 .legenda { position: absolute; left: -110px; width: 220px; text-align: center; font-size: 11.5px; color: var(--t2); text-shadow: 0 1px 4px #000; animation: surgeSobe .45s .38s var(--suave) both; }
 .legenda b { color: var(--acento); font-weight: 600; }
+.legenda .aviso-doc { color: #ffd9a8; }
 /* documentos abertos: terceira órbita, mais discreta */
 .roda.com-ficheiros .ceu { left: -262px; top: -262px; width: 524px; height: 524px; }
 .orbita.fich { display: none; border: 1px dotted rgba(255,255,255,.1); animation: gira 200s linear infinite, orbAbre .7s .12s var(--suave) both; }

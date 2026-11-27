@@ -116,7 +116,7 @@
   }
   // teclado (antes dos atalhos gerais do Olimpo)
   document.addEventListener('keydown', ev => {
-    if (!V.aberto) return;
+    if (!V.aberto || O.temFolha()) return;   // com uma confirmação aberta, as teclas são dela
     const tag = (ev.target.tagName || '').toLowerCase();
     if (ev.key === 'Escape' || (ev.key === ' ' && tag !== 'video' && tag !== 'audio' && !ev.target.closest('.vs-texto'))) { ev.preventDefault(); ev.stopImmediatePropagation(); V.fechar(); return; }
     if ((ev.key === 'Backspace' || ev.key === 'Delete') && (ev.metaKey || ev.ctrlKey) && !O.temFolha()) { ev.preventDefault(); ev.stopImmediatePropagation(); apagar(V.lista[V.i]); return; }

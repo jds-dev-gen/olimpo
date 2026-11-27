@@ -190,7 +190,7 @@
         <label>Atalho da barra do Claude<span class="campo"><input name="atalho" value="${esc(d.atalho)}"></span><span class="dica">Ex.: Alt+Space (⌥ Espaço). O Ctrl Espaço do Mac está ocupado pela troca de idioma.</span></label>
         <label>Atalho do Universo (trocar de app)<span class="campo"><input name="atalhoUniverso" value="${esc(d.atalhoUniverso || 'Alt+Tab')}"></span><span class="dica">Mantém ⌥, carrega Tab, empurra o rato na direção da app e larga ⌥. Um toque rápido volta à app anterior.</span></label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="zeusEncaixado" ${d.zeusEncaixado === true ? 'checked' : ''}> Abrir o meu Zeus dentro do Olimpo (como o Apolo)</label>
-        <p class="desc" style="margin:0 0 4px">Os documentos abertos nas apps aparecem no Universo numa órbita de fora, no espaço onde foram abertos. No Mac, isto precisa de autorização: Definições do Sistema › Privacidade e Segurança › Acessibilidade › Olimpo.</p>
+        <div class="linha" id="def-acess" style="gap:10px;align-items:center;margin:0 0 4px"><p class="desc" style="margin:0;flex:1">Os documentos abertos nas apps aparecem no Universo numa órbita de fora, no espaço onde foram abertos. Precisa da autorização de Acessibilidade do Mac.</p></div>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="optionUniverso" ${d.optionUniverso !== false ? 'checked' : ''}> Abrir o Universo com um toque no ⌥, ou mantendo ⌥ e mexendo o rato</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="cantoUniverso" ${d.cantoUniverso !== false ? 'checked' : ''}> Abrir o Universo ao encostar o rato ao canto inferior esquerdo</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="imagensContinuar" ${d.imagensContinuar !== false ? 'checked' : ''}> Mostrar no Continuar uma imagem do que está em cada app${O.plataforma === 'darwin' && O.gravacaoEcra !== 'granted' ? ' <span class="dica estado-mau">(para as apps do Mac, o macOS pede a autorização "Gravação do ecrã"; depois de a dar, reabre o Olimpo)</span>' : ''}</label>
@@ -205,6 +205,18 @@
           <div class="linha"><button type="button" class="btn" data-limpar>Esconder Dock e secretária</button><button type="button" class="btn fantasma" data-desfazer>Desfazer</button></div></div>` : ''}
         <div class="rodape-f"><div class="linha"><button type="button" class="btn fantasma" data-sair>Sair do Olimpo</button><button type="button" class="btn fantasma" data-registo>Ver registo de erros</button></div><button class="btn prim">Guardar</button></div>
       </form>`, { classe: 'alta' });
+    // Acessibilidade: o estado e um botão para a pedir (só no Mac)
+    const acess = O.$('#def-acess', f);
+    const mostrarAcess = r => {
+      if (!acess || !r || !r.mac) return;
+      acess.querySelectorAll('.estado-ok, .estado-mau, button').forEach(e => e.remove());
+      acess.insertAdjacentHTML('beforeend', r.ok
+        ? `<span class="estado-ok" style="white-space:nowrap">Autorizado</span>`
+        : `<span class="estado-mau" style="white-space:nowrap">Sem autorização</span><button type="button" class="btn peq" data-acess>Autorizar…</button>`);
+      const b = O.$('[data-acess]', acess);
+      if (b) b.onclick = async () => { mostrarAcess(await O.api.call('sistema:acessibilidade', true)); O.toast('Ativa o Olimpo na lista de Acessibilidade. Se já lá estiver ativo, desliga e volta a ligar (depois de cada atualização o Mac pode pedir de novo).'); };
+    };
+    O.api.call('sistema:acessibilidade', false).then(mostrarAcess).catch(() => {});
     O.$('#df', f).onsubmit = async ev => {
       ev.preventDefault();
       const x = ev.target;
