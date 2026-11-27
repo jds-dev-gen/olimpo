@@ -1,7 +1,7 @@
 {
   "name": "olimpo",
   "productName": "Olimpo",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "Olimpo — a interface pessoal que substitui a secretária do Mac",
   "main": "src/main/main.js",
   "private": true,
