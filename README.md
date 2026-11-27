@@ -79,7 +79,7 @@ Cada espaço tem a sua **cor ambiente** (Oceano, Lavanda, Aurora, Floresta, Poen
 ### Diferenças em relação aos desenhos e ao brief
 
 - A grelha dos módulos tem **5 colunas** (o desenho do Editar fala em 4) para o ecrã principal ficar igual ao `Simplificado` (Zeus e Apolo largos, Entrada e Todas as apps empilhadas).
-- O **Zeus** é o Zeus instalado no Mac, com as tuas sessões e definições: o Olimpo abre-o, mostra os separadores dele no cartão e no Continuar, e manda-lhe os links clicados no Apolo e nas apps web (precisa do Zeus 0.27 ou mais recente). Só se o Zeus não estiver instalado é que o Olimpo usa o browser embutido.
+- O **Zeus** é o Zeus instalado no Mac, com as tuas sessões e definições: o Olimpo abre-o, mostra os separadores dele no cartão e no Continuar, e manda-lhe os links clicados no Apolo e nas apps web (precisa do Zeus 0.27 ou mais recente). Com o Zeus 0.28 ou mais recente, o Zeus abre **dentro do Olimpo**, como o Apolo: a janela verdadeira do Zeus encaixa-se no painel, por baixo do cabeçalho do Olimpo (voltar e "Janela própria"); ao sair do painel volta ao tamanho de antes. Desliga-se em Definições. Só se o Zeus não estiver instalado é que o Olimpo usa o browser embutido.
 - **Guardar no Apolo**: o Apolo não tem uma API conhecida, por isso o Claude escreve a nota, o Olimpo copia-a e abre o Apolo ao lado para a colar.
 - Módulos ainda sem dados (Compras, Tarefas, Música, Jornal, Agenda, Notícias, Finanças) aparecem no catálogo como "Em breve".
 - A barra flutuante usa vidro desenhado em CSS (mais opaco), não a vibrancy nativa do macOS.

@@ -23,7 +23,13 @@ module.exports = async function shots(getWin, file) {
     }
     if (s.universo) {
       const u = global.__olimpo.universo;
-      if (s.universo.abrir) await u.abrir(s.universo.abrir, { x: 700, y: 450 });
+      if (s.universo.abrir) {
+        const t0 = Date.now();
+        await u.abrir(s.universo.abrir, { x: 700, y: 450 });
+        // fotogramas da animação de entrada (ms desde o início)
+        for (const ms of s.universo.filme || []) { await wait(Math.max(0, ms - (Date.now() - t0))); const img = await u.win.webContents.capturePage(); fs.writeFileSync(path.join(out, 'filme-' + ms + '.png'), img.toPNG()); }
+      }
+      if (s.universo.atualizar) await u.atualizar();
       await wait(700);
       const w = u.win;
       if (s.universo.mover) for (const [x, y] of s.universo.mover) { w.webContents.sendInputEvent({ type: 'mouseMove', x, y, modifiers: s.universo.alt ? ['alt'] : [] }); await wait(60); }

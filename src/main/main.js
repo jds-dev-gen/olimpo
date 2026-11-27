@@ -24,6 +24,7 @@ const { Claude } = require('./claude');
 const { Web } = require('./web');
 const { Updater } = require('./updater');
 const { Universo } = require('./universo');
+const { ZeusEncaixe } = require('./zeus-encaixe');
 const { Imagens } = require('./imagens');
 const PKG = require('../../package.json');
 
@@ -41,6 +42,7 @@ let stopWatch = null;
 let summonedByShortcut = false;
 let updater = null;
 let universo = null;
+let zeusEnc = null;   // o Zeus instalado encaixado no painel (zeus-encaixe.js)
 let imagens = null;
 
 /* Registo de erros (olimpo.log na pasta de dados), para se perceber o que correu mal. */
@@ -219,7 +221,13 @@ function zeusInfo() {
 /* Abre um endereço no Zeus instalado (ou, sem ele, no browser dentro do Olimpo). */
 async function abrirNoZeus(url) {
   const z = zeusApp();
-  if (z && P.isMac) { await P.run('/usr/bin/open', ['-a', z.caminho, url]); setTimeout(refreshRunning, 800); return true; }
+  if (z && P.isMac) {
+    // dentro do Olimpo: o Zeus abre o separador em segundo plano e o painel encaixa-o
+    const dentro = store.get().definicoes.zeusDentro !== false;
+    await P.run('/usr/bin/open', dentro ? ['-g', '-a', z.caminho, url] : ['-a', z.caminho, url]);
+    if (dentro) showMain({ abrir: 'zeus' });
+    setTimeout(refreshRunning, 800); return true;
+  }
   web.newTab({ url }); showMain({ abrir: 'zeus' });
   return false;
 }
@@ -260,6 +268,8 @@ async function openTarget(t) {
   }
   if (id === 'zeus' && zeusApp()) {
     const z = zeusApp(), zi = zeusInfo();
+    // dentro do Olimpo (como o Apolo): o painel pede ao Zeus que se encaixe
+    if (P.isMac && S.definicoes.zeusDentro !== false && !t.janela) { showMain({ abrir: 'zeus' }); return 'Aberto.'; }
     await apps.open(z, shell);
     activity.add(store, { tipo: 'zeus', id: 'zeus', titulo: zi.atual ? zi.atual.titulo : 'Browser', app: 'Zeus', alvo: { app: 'zeus' } });
     setTimeout(refreshRunning, 800);
@@ -662,6 +672,18 @@ function setupIPC() {
     showMain({ abrir: id });
   });
   handle('dock:state', () => dockState());
+  handle('universo:oculto', () => { universo.oculto(); });
+  // Zeus instalado encaixado no painel: o retângulo vem em pontos da janela do Olimpo
+  handle('zeus:encaixar', async rect => {
+    if (!P.isMac || !zeusApp() || !win) return { ok: false, motivo: 'sem-zeus' };
+    const cb = win.getContentBounds();
+    const r = await zeusEnc.encaixar({ x: cb.x + Math.round(rect.x), y: cb.y + Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) });
+    if (r && r.ok) { const zi = zeusInfo(); activity.add(store, { tipo: 'zeus', id: 'zeus', titulo: zi.atual ? zi.atual.titulo : 'Browser', app: 'Zeus', alvo: { app: 'zeus' } }); setTimeout(refreshRunning, 800); }
+    return r;
+  });
+  handle('zeus:mostrar', () => zeusEnc.mostrar());
+  handle('zeus:soltar', () => zeusEnc.soltar());
+  handle('zeus:janela', async () => { await zeusEnc.soltar(); return openTarget({ app: 'zeus', janela: true }); });
   handle('universo:escolher', async id => {
     universo.fechar();
     if (!id) return;
@@ -717,6 +739,11 @@ app.whenReady().then(() => {
   store.onChange(() => send('state', uiState()));
   if (!TEST && store.get().definicoes.barra) createDock();
   imagens = new Imagens({ log });
+  zeusEnc = new ZeusEncaixe({
+    abrirZeus: () => P.run('/usr/bin/open', ['-g', '-a', zeusApp().caminho]).catch(() => {}),
+    aCorrer: async () => { await refreshRunning().catch(() => {}); return running.names.includes('Zeus'); },
+    log
+  });
   universo = new Universo({
     store, apps, zeusApp, log,
     running: () => running,
@@ -750,7 +777,7 @@ app.whenReady().then(() => {
 app.on('second-instance', () => showMain({ casa: true }));
 app.on('activate', () => showMain());
 app.on('before-quit', () => { app.__quitting = true; try { store && store.saveNow(); } catch (e) { /* ok */ } });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (universo) universo.option(false); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (universo) universo.option(false); if (zeusEnc) zeusEnc.soltar().catch(() => {}); });
 app.on('window-all-closed', () => { if (!P.isMac) app.quit(); });
 
 // o Olimpo também abre ficheiros arrastados para o ícone (Mac)

@@ -14,6 +14,7 @@
   O.web = {
     sync: () => {
       if (!O.api) return;
+      zeusMac();
       const list = [];
       // o visor de documentos (PDF) tapa tudo o resto
       if (O.visor && O.visor.aberto) {
@@ -43,6 +44,7 @@
   /* ---------- abrir ---------- */
   O.abrirPainel = (p, deEl) => {
     const antes = O.painel;
+    if (p.tipo === 'zeus-mac') O._zeusRect = null;   // volta a pedir o encaixe (traz o Zeus à frente)
     O.painel = Object.assign({ split: false, claude: false, zapp: null }, p);
     if (antes && antes.tipo === 'zeus' && p.tipo === 'zeus') { O.painel.split = antes.split; O.painel.claude = antes.claude; }
     O.irPara('painel');
@@ -74,6 +76,7 @@
     else if (p.tipo === 'apolo') html = webHTML('apolo', 'Apolo', apoloURL(), 'A');
     else if (p.tipo === 'web') { const a = O.S.apps[p.id] || {}; html = webHTML(p.id, a.nome || p.id, a.url, (a.nome || '?')[0]); }
     else if (p.tipo === 'projeto') html = projetoHTML();
+    else if (p.tipo === 'zeus-mac') html = zeusMacHTML();
     box.innerHTML = html;
     const main = O.$('.painel', box);
     if (deEl && main) animarDe(main, deEl);
@@ -181,6 +184,56 @@
     return `<div class="aviso"><h3>Onde está o Apolo?</h3><div>Indica o endereço do Apolo (por exemplo, o da Netlify). Fica guardado nas definições.</div>
       <form class="campo" data-form-apolo><input name="url" type="url" placeholder="https://…" aria-label="Endereço do Apolo" required><button class="btn peq prim">Guardar</button></form></div>`;
   }
+
+  /*
+   * O Zeus instalado, dentro do Olimpo: o painel tem o cabeçalho do Olimpo e, no corpo, a janela
+   * verdadeira do Zeus encaixada por cima (com as sessões, extensões e definições de sempre).
+   */
+  function zeusMacHTML() {
+    return `<section class="painel zeus-mac" aria-label="Zeus" style="flex-direction:column">
+      <div class="cab-painel">${O.botaoVoltar()}<span class="marca" aria-hidden="true">${O.ic.zeus({ s: 18, c: 'var(--acento)' })}</span><span class="t">Zeus</span>
+        <span class="acoes"><button class="btn peq fantasma" data-zm="janela" title="Tirar o Zeus do Olimpo e usá-lo numa janela normal">Janela própria</button></span></div>
+      <div class="pagina zm-corpo" data-zeus-mac style="flex:1"><div class="aviso zm-aviso">A abrir o teu Zeus…</div></div>
+    </section>`;
+  }
+  /* Mantém a janela do Zeus encaixada no corpo do painel (ou solta-a quando se sai dele). */
+  function zeusMac() {
+    const ativo = O.painel && O.painel.tipo === 'zeus-mac' && O.vista === 'painel' && !(O.visor && O.visor.aberto);
+    const el = ativo && O.$('[data-zeus-mac]');
+    if (!el) {
+      if (O._zeusRect !== undefined && O._zeusRect !== null && !ativo) { O._zeusRect = null; O.api.call('zeus:soltar'); }
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width < 200 || r.height < 200 || el.closest('.abrir')) return;   // ainda a animar: espera pelo fim
+    const rect = { x: r.left, y: r.top, width: r.width, height: r.height };
+    const k = [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(',');
+    if (O._zeusRect === k) return;
+    O._zeusRect = k;
+    O.api.call('zeus:encaixar', rect).then(res => {
+      const av = O.$('.zm-aviso'); if (!av) return;
+      if (res && res.ok) { av.innerHTML = `O Zeus está aqui. Se não o vês, <button class="btn peq" data-zm="mostrar">trazer o Zeus</button>`; return; }
+      O._zeusRect = 'erro';
+      av.innerHTML = res && res.motivo === 'antigo'
+        ? `Este Zeus ainda não se encaixa no Olimpo. Atualiza o Zeus (versão 0.28 ou mais recente) e volta a abrir.<br><br><button class="btn peq" data-zm="janela">Abrir o Zeus em janela própria</button>`
+        : `Não consegui abrir o Zeus.<br><br><button class="btn peq" data-zm="tentar">Tentar outra vez</button> <button class="btn peq fantasma" data-zm="janela">Janela própria</button>`;
+    });
+  }
+  // voltar ao Olimpo (clicar no cabeçalho, ⌘Tab) com o painel do Zeus aberto: o Zeus volta para cima
+  let zmFoco = null;
+  window.addEventListener('focus', () => {
+    clearTimeout(zmFoco);
+    zmFoco = setTimeout(() => { if (O.painel && O.painel.tipo === 'zeus-mac' && O.vista === 'painel' && !O.temFolha() && !O._menu && O._zeusRect && O._zeusRect !== 'erro') O.api.call('zeus:mostrar'); }, 220);
+  });
+  window.addEventListener('resize', () => { if (O.painel && O.painel.tipo === 'zeus-mac') O.web.sync(); });
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-zm]'); if (!b) return;
+    const a = b.dataset.zm;
+    clearTimeout(zmFoco);
+    if (a === 'janela') { O._zeusRect = null; O.api.call('zeus:janela'); O.irPara('casa'); }
+    else if (a === 'mostrar') O.api.call('zeus:mostrar');
+    else if (a === 'tentar') { O._zeusRect = null; O.web.sync(); }
+  });
 
   function webHTML(id, nome, url, mark) {
     const info = (O.webState && O.webState.apps && O.webState.apps[id]) || {};

@@ -30,7 +30,11 @@
     const S = O.S;
     if (alvo.app) {
       const id = alvo.app, a = S.apps[id];
-      if (id === 'zeus' && O.zeus && O.zeus.instalado) { O.api.call('open', { app: 'zeus' }); return; }
+      if (id === 'zeus' && O.zeus && O.zeus.instalado) {
+        if (O.plataforma === 'darwin' && O.S.definicoes.zeusDentro !== false) O.abrirPainel({ tipo: 'zeus-mac' }, deEl);
+        else O.api.call('open', { app: 'zeus' });
+        return;
+      }
       if (id === 'zeus') {
         const n = ((O.webState && O.webState.tabs) || []).length;
         O.abrirPainel({ tipo: 'zeus' }, deEl);

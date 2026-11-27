@@ -36,7 +36,7 @@ class Universo {
       resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
       skipTaskbar: true, show: false, focusable: true, acceptFirstMouse: true,
       ...(P.isMac ? { type: 'panel' } : {}),
-      webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
     });
     this.win.setAlwaysOnTop(true, 'screen-saver');
     try { this.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) { /* ok */ }
@@ -97,16 +97,25 @@ class Universo {
     win.setBounds(d.bounds);
     const dados = await this.dados(frente);
     this.aberto = true;
+    this.seq = (this.seq || 0) + 1;      // cancela um esconder que ainda esteja pendente
     win.webContents.send('universo', { tipo: 'abrir', modo, x: p.x - d.bounds.x, y: p.y - d.bounds.y, ...dados });
     win.show();
     win.focus();
+    win.webContents.send('universo', { tipo: 'comecar' });   // a animação começa já com a janela no ecrã
     if (this.aposAbrir) this.aposAbrir();
   }
 
+  /* Fechar: o Universo desvanece (~150 ms), limpa-se e avisa ("oculto"); só então a janela se esconde. */
   fechar() {
     this.aberto = false;
-    if (this.win && !this.win.isDestroyed()) { this.win.webContents.send('universo', { tipo: 'fechar' }); this.win.hide(); }
+    const win = this.win;
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    const n = this.seq = (this.seq || 0) + 1;
+    win.webContents.send('universo', { tipo: 'fechar' });
+    this.esconder = () => { if (this.seq === n && !this.aberto && !win.isDestroyed()) win.hide(); };
+    setTimeout(() => this.esconder && this.esconder(), 320);
   }
+  oculto() { if (this.esconder) this.esconder(); }
 
   async atualizar() {
     if (!this.aberto || !this.win) return;

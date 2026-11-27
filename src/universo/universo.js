@@ -26,13 +26,47 @@
 
   const st = { aberto: false, modo: null, ox: 0, oy: 0, mx: 0, my: 0, alvo: null, moveu: false, dados: null, verificado: false };
 
+  let saida = null;
+  /* Abrir: desenha tudo parado ("espera") enquanto a janela ainda está escondida;
+     a animação só arranca com "comecar", quando a janela já está no ecrã (assim não se perde nada). */
   function abrir(m) {
+    clearTimeout(saida); saida = null;
     st.dados = m; st.modo = m.modo; st.aberto = true; st.alvo = null; st.moveu = false; st.verificado = false; st.teclado = false;
     const w = window.innerWidth, h = window.innerHeight, r = 215;
     st.ox = Math.min(w - r, Math.max(r, m.x)); st.oy = Math.min(h - r, Math.max(r, m.y));
     st.mx = m.x; st.my = m.y;
+    roda.className = 'roda uni espera';
     desenhar();
     roda.hidden = false;
+  }
+  function comecar() { requestAnimationFrame(() => requestAnimationFrame(() => roda.classList.remove('espera'))); }
+  /* Sair: desvanece depressa, limpa e só então pede para esconder a janela
+     (assim a próxima abertura nunca mostra a imagem antiga). */
+  function sair() {
+    st.aberto = false;
+    if (roda.hidden || saida) return;
+    roda.classList.add('sai');
+    saida = setTimeout(() => {
+      saida = null;
+      roda.hidden = true; roda.innerHTML = ''; roda.className = 'roda uni';
+      requestAnimationFrame(() => requestAnimationFrame(() => api.call('universo:oculto')));
+    }, 150);
+  }
+  /* Dados novos com o Universo aberto (apps abertas, ícones): muda só o que mudou, sem voltar a animar. */
+  function atualizar(m) {
+    const antes = st.dados;
+    const mesmos = antes && m.espaco === antes.espaco && m.planetas.length === antes.planetas.length && m.planetas.every((p, i) => p.id === antes.planetas[i].id);
+    Object.assign(st.dados, m);
+    if (!mesmos) { roda.classList.add('troca'); desenhar(); return; }
+    m.planetas.forEach((p, i) => {
+      const el = roda.querySelector(`.planeta[data-i="${i}"]`); if (!el) return;
+      el.classList.toggle('frente', !!p.frente);
+      const lua = el.querySelector('.lua');
+      if (p.aberta && !lua) { const s = document.createElement('span'); s.className = 'lua'; s.title = 'Aberta'; el.querySelector('.nm').before(s); }
+      else if (!p.aberta && lua) lua.remove();
+      const img = el.querySelector('.ic img');
+      if (p.icone && !p.glifo && (!img || img.getAttribute('src') !== p.icone)) el.querySelector('.ic').innerHTML = `<img src="${p.icone}" alt="">`;
+    });
   }
   function desenhar() {
     const m = st.dados;
@@ -46,7 +80,7 @@
       const interior = i < 3, r = interior ? ORB_IN : ORB_EXT, d = interior ? 48 : 42;
       const rad = ANG[i] * Math.PI / 180, x = Math.round(Math.cos(rad) * r), y = Math.round(Math.sin(rad) * r);
       const cara = p.glifo ? GLIFO[p.glifo] : p.icone ? `<img src="${p.icone}" alt="">` : esc(p.mark);
-      html += `<div class="planeta ${i === 0 ? 'anel' : ''} ${p.frente ? 'frente' : ''}" data-i="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--d:${d}px;--c:${p.cor};animation-delay:${30 + i * 22}ms">
+      html += `<div class="planeta ${i === 0 ? 'anel' : ''} ${p.frente ? 'frente' : ''}" data-i="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--d:${d}px;--c:${p.cor};--i:${i}">
         <span class="ic">${cara}</span>${p.aberta ? '<span class="lua" title="Aberta"></span>' : ''}<span class="nm">${esc(p.nome)}</span></div>`;
     });
     html += `<div class="sol" data-sol>${SOL}OLIMPO</div>`;
@@ -93,16 +127,18 @@
     if (typeof st.alvo === 'number') id = st.dados.planetas[st.alvo].id;
     else if (st.alvo === 'sol') id = 'olimpo';
     else if (!st.moveu && st.modo === 'manter') id = 'anterior';    // toque rápido: volta à app anterior
-    st.aberto = false;
-    roda.hidden = true;
+    const el = typeof st.alvo === 'number' ? roda.querySelector(`.planeta[data-i="${st.alvo}"]`) : st.alvo === 'sol' ? roda.querySelector('[data-sol]') : null;
+    if (el) el.classList.add('escolhido');
+    sair();
     api.call('universo:escolher', id);
   }
-  function fechar() { st.aberto = false; roda.hidden = true; api.call('universo:escolher', null); }
+  function fechar() { sair(); api.call('universo:escolher', null); }
 
   api.on('universo', m => {
     if (m.tipo === 'abrir') abrir(m);
-    else if (m.tipo === 'dados' && st.aberto) { Object.assign(st.dados, m); desenhar(); }
-    else if (m.tipo === 'fechar') { st.aberto = false; roda.hidden = true; }
+    else if (m.tipo === 'comecar') comecar();
+    else if (m.tipo === 'dados' && st.aberto) atualizar(m);
+    else if (m.tipo === 'fechar') sair();
     else if (m.tipo === 'largar' && st.aberto) escolher();
   });
 
@@ -139,5 +175,5 @@
     ev.preventDefault();
     api.call('universo:espaco', ev.deltaY > 0 ? 1 : -1);
   }, { passive: false });
-  window.addEventListener('blur', () => { if (st.aberto) { st.aberto = false; roda.hidden = true; } });
+  window.addEventListener('blur', () => { if (st.aberto) sair(); });
 })();
