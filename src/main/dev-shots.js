@@ -23,6 +23,7 @@ module.exports = async function shots(getWin, file) {
     }
     if (s.universo) {
       const u = global.__olimpo.universo;
+      if (s.universo.docs) { const esp = require('electron').app && global.__olimpo.universo.store.get().espacoAtual; u.docs = s.universo.docs.map(([p, app]) => ({ path: p.replace(/^~/, require('os').homedir()), app })); u.docs.forEach(d => u.docEspaco.set(d.path, esp)); }
       if (s.universo.abrir) {
         const t0 = Date.now();
         await u.abrir(s.universo.abrir, { x: 700, y: 450 });

@@ -13,6 +13,27 @@ const { BrowserWindow, screen, globalShortcut } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const P = require('./platform');
+const fs = require('fs');
+const { fileURLToPath } = require('url');
+const { kindOf, extOf } = require('./files');
+
+/*
+ * Documentos abertos nas apps (Pré-visualização, Word, Pages…): cada janela diz qual é o seu documento
+ * (atributo AXDocument). O macOS só deixa ler isto com a autorização de Acessibilidade para o Olimpo.
+ * Uma linha por documento: "app<TAB>file:///…". Sem autorização, escreve SEM-ACESSO.
+ */
+const JXA_DOCS = [
+  "const se = Application('System Events');",
+  "const ps = se.applicationProcesses.whose({ backgroundOnly: false });",
+  "const nomes = ps.name(); const out = []; let negado = false;",
+  "for (let i = 0; i < nomes.length; i++) {",
+  "  if (nomes[i] === 'Olimpo' || nomes[i] === 'Finder') continue;",
+  "  try { const d = ps[i].windows.attributes.byName('AXDocument').value(); d.forEach(u => { if (u) out.push(nomes[i] + '\t' + u); }); }",
+  "  catch (e) { if (/assistive|acess|-25211|-1719/i.test(String(e))) negado = true; }",
+  "}",
+  "(negado && !out.length ? 'SEM-ACESSO\n' : '') + out.join('\n');"
+].join('\n');
+const COR_TIPO = { doc: '#46b48c', img: '#d98fb0', video: '#4fa9dc', audio: '#8c82e6', apps: '#7a8194', outros: '#c7a35a' };
 
 const CORES = ['#e26a5a', '#5ab0e2', '#e2a65a', '#b49cf0', '#5ad28c', '#f08cb4', '#f0d45a', '#7fd6d0'];
 const corDe = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CORES[h % CORES.length]; };
@@ -25,6 +46,43 @@ class Universo {
     this.historico = [];      // apps que estiveram à frente, a mais recente primeiro (para o toque rápido voltar à anterior)
     this.cantoTimer = null;
     this.noCanto = 0;
+    this.docs = [];                 // [{ path, app }] documentos abertos nas apps
+    this.docEspaco = new Map();     // documento -> espaço onde foi visto aberto pela primeira vez
+    this.semAcesso = false;
+  }
+
+  /* Lê os documentos abertos e dá a cada um o seu espaço (o de onde foi aberto pelo Olimpo, ou o atual). */
+  async lerDocs() {
+    if (!P.isMac) return this.docs;
+    let out = '';
+    try { out = await P.run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_DOCS], { timeout: 6000 }); } catch (e) { return this.docs; }
+    this.semAcesso = /^SEM-ACESSO/.test(out);
+    const docs = [];
+    for (const l of String(out).split('\n')) {
+      const i = l.indexOf('\t'); if (i < 0) continue;
+      let p = l.slice(i + 1).trim();
+      try { p = p.startsWith('file:') ? fileURLToPath(p) : decodeURIComponent(p); } catch (e) { continue; }
+      p = p.replace(/\/$/, '');
+      if (!p || docs.some(d => d.path === p)) continue;
+      try { if (!fs.statSync(p).isFile() && !/\.(pages|numbers|key|rtfd|logicx|fcpbundle|drp)$/i.test(p)) continue; } catch (e) { continue; }
+      docs.push({ path: p, app: l.slice(0, i) });
+    }
+    const S = this.store.get();
+    for (const d of docs) {
+      if (this.docEspaco.has(d.path)) continue;
+      const a = (S.atividade || []).find(x => x.id === 'ficheiro:' + d.path);
+      this.docEspaco.set(d.path, a ? a.espaco : S.espacoAtual);
+    }
+    for (const p of [...this.docEspaco.keys()]) if (!docs.some(d => d.path === p)) this.docEspaco.delete(p);   // fechado: esquece
+    this.docs = docs;
+    return docs;
+  }
+  /* De 90 em 90 s, para que cada documento fique no espaço onde foi aberto (e não onde se abriu o Universo). */
+  vigiarDocs() {
+    clearInterval(this.docsTimer);
+    if (!P.isMac) return;
+    this.docsTimer = setInterval(() => { if (!this.aberto) this.lerDocs().catch(() => {}); }, 90000);
+    this.lerDocs().catch(() => {});
   }
 
   criar() {
@@ -85,7 +143,12 @@ class Universo {
     // ícones das apps do Mac (lidos à parte e guardados em disco; ver apps.icon)
     await Promise.all(planetas.map(async p => { if (p.caminho && !p.glifo) p.icone = await this.apps.icon(require('electron').app, p.caminho).catch(() => ''); }));
     const anterior = this.historico[1] || null;
-    return { planetas, espaco: e.nome, cor: e.cor || 'oceano', espacos: S.espacos.length, anterior };
+    // órbita dos documentos abertos neste espaço (no máximo 10)
+    const ficheiros = this.docs.filter(d => this.docEspaco.get(d.path) === e.id).slice(0, 10).map(d => {
+      const k = kindOf(d.path), ext = extOf(d.path);
+      return { id: 'ficheiro:' + d.path, path: d.path, nome: path.basename(d.path), ext: (ext || '?').slice(0, 4).toUpperCase(), cor: COR_TIPO[k] || COR_TIPO.outros, app: d.app };
+    });
+    return { planetas, ficheiros, espaco: e.nome, cor: e.cor || 'oceano', espacos: S.espacos.length, anterior };
   }
 
   async abrir(modo, ponto) {

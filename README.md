@@ -41,7 +41,7 @@ O menu **⋯** ao lado dos espaços tem Editar espaço, Novo projeto, Acrescenta
 
 ## Universo (trocar de app)
 
-Não há barra no ecrã. Para mudar de app chama-se o **Universo** à volta do ponteiro: o Olimpo é o sol, Zeus, Apolo e Ficheiros giram na órbita de dentro e as apps do espaço na de fora.
+Não há barra no ecrã. Para mudar de app chama-se o **Universo** à volta do ponteiro: o Olimpo é o sol, Zeus, Apolo e Ficheiros giram na órbita de dentro e as apps do espaço na de fora. Numa terceira órbita, mais discreta, ficam os documentos abertos nas apps nesse espaço (precisa da autorização de Acessibilidade no Mac); escolher um volta à janela dele.
 
 - **Um toque no ⌥** (Mac): carrega e larga só o ⌥. Escolhe com um clique, outro toque no ⌥, ou as setas e Enter (ou os números 1–8). Carregar ⌥ com outra tecla (para escrever @, [, {) não conta.
 - **Manter ⌥ e mexer o rato** (Mac): o Universo abre onde o rato estava; empurra para a app e larga ⌥. Escrever com ⌥ (@, [, {) não o abre, porque o rato não se mexe.

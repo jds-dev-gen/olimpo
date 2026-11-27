@@ -707,6 +707,12 @@ function setupIPC() {
     universo.fechar();
     if (!id) return;
     if (id === 'olimpo') { showMain({ casa: true }); return; }
+    // documento aberto: volta à janela dele, na app onde está aberto
+    if (id.startsWith('ficheiro:')) {
+      const p = id.slice(9), d = universo.docs.find(x => x.path === p);
+      try { if (d && P.isMac) await P.run('/usr/bin/open', ['-a', d.app, p]); else await shell.openPath(p); } catch (e) { await shell.openPath(p); }
+      return;
+    }
     if (id === 'anterior') {
       const nome = universo.historico[1] || universo.historico[0];
       if (!nome || nome === 'Olimpo') { showMain({ casa: true }); return; }
@@ -768,8 +774,8 @@ app.whenReady().then(() => {
     running: () => running,
     preload: path.join(__dirname, '..', 'preload', 'ui.js')
   });
-  universo.aposAbrir = () => { if (P.isMac) refreshRunning().then(() => universo.atualizar()).catch(() => {}); };
-  if (!TEST) { universo.criar(); universo.canto(store.get().definicoes.cantoUniverso !== false); universo.option(store.get().definicoes.optionUniverso !== false); }
+  universo.aposAbrir = () => { if (P.isMac) Promise.all([refreshRunning(), universo.lerDocs()]).then(() => universo.atualizar()).catch(() => {}); };
+  if (!TEST) { universo.criar(); universo.vigiarDocs(); universo.canto(store.get().definicoes.cantoUniverso !== false); universo.option(store.get().definicoes.optionUniverso !== false); }
   updater = new Updater({
     getRepo: () => (PKG.olimpo && PKG.olimpo.updateRepo) || '',
     isEnabled: () => store.get().definicoes.autoUpdate !== false,

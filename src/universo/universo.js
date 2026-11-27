@@ -9,7 +9,9 @@
   const api = window.olimpo;
   const roda = document.getElementById('roda');
   const ANG = [-90, -45, 0, 45, 90, 135, 180, 225];
-  const ORB_IN = 86, ORB_EXT = 150, MORTO = 24;
+  const ORB_IN = 86, ORB_EXT = 150, ORB_FICH = 206, MORTO = 24;
+  // documentos: entre as direções das apps (22,5°); se forem mais de 8, espalhados por igual
+  const angF = (i, n) => (n <= 8 ? ANG[i] + 22.5 : -90 + 22.5 + i * 360 / n);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GLIFO = {
     zeus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
@@ -32,7 +34,7 @@
   function abrir(m) {
     clearTimeout(saida); saida = null;
     st.dados = m; st.modo = m.modo; st.aberto = true; st.alvo = null; st.moveu = false; st.verificado = false; st.teclado = false;
-    const w = window.innerWidth, h = window.innerHeight, r = 215;
+    const w = window.innerWidth, h = window.innerHeight, r = (m.ficheiros || []).length ? 270 : 215;
     st.ox = Math.min(w - r, Math.max(r, m.x)); st.oy = Math.min(h - r, Math.max(r, m.y));
     st.mx = m.x; st.my = m.y;
     roda.className = 'roda uni espera';
@@ -56,8 +58,17 @@
   function atualizar(m) {
     const antes = st.dados;
     const mesmos = antes && m.espaco === antes.espaco && m.planetas.length === antes.planetas.length && m.planetas.every((p, i) => p.id === antes.planetas[i].id);
+    const docsAntes = ((antes && antes.ficheiros) || []).map(f => f.path).join('\n');
     Object.assign(st.dados, m);
     if (!mesmos) { roda.classList.add('troca'); desenhar(); return; }
+    if ((m.ficheiros || []).map(f => f.path).join('\n') !== docsAntes) {
+      const box = roda.querySelector('.ficheiros');
+      roda.classList.toggle('com-ficheiros', !!(m.ficheiros || []).length);
+      if (box) box.innerHTML = ficheirosHTML(m.ficheiros || []);
+      const leg = roda.querySelector('.legenda'); if (leg) leg.style.top = ((m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40) + 'px';
+      if (typeof st.alvo === 'string' && st.alvo[0] === 'f') st.alvo = null;
+      apontar();
+    }
     m.planetas.forEach((p, i) => {
       const el = roda.querySelector(`.planeta[data-i="${i}"]`); if (!el) return;
       el.classList.toggle('frente', !!p.frente);
@@ -72,7 +83,9 @@
     const m = st.dados;
     if (window.O && O.aplicarCor) O.aplicarCor(m.cor);
     roda.style.left = st.ox + 'px'; roda.style.top = st.oy + 'px';
+    roda.classList.toggle('com-ficheiros', !!(m.ficheiros || []).length);
     let html = `<div class="ceu"><div class="estrelas" style="box-shadow:${ESTRELAS}"></div></div>
+      <div class="orbita fich" style="left:${-ORB_FICH}px;top:${-ORB_FICH}px;width:${ORB_FICH * 2}px;height:${ORB_FICH * 2}px"></div>
       <div class="orbita" style="left:${-ORB_IN}px;top:${-ORB_IN}px;width:${ORB_IN * 2}px;height:${ORB_IN * 2}px"></div>
       <div class="orbita ext" style="left:${-ORB_EXT}px;top:${-ORB_EXT}px;width:${ORB_EXT * 2}px;height:${ORB_EXT * 2}px"></div>
       <div class="cometa" id="cometa"></div>`;
@@ -83,11 +96,20 @@
       html += `<div class="planeta ${i === 0 ? 'anel' : ''} ${p.frente ? 'frente' : ''}" data-i="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--d:${d}px;--c:${p.cor};--i:${i}">
         <span class="ic">${cara}</span>${p.aberta ? '<span class="lua" title="Aberta"></span>' : ''}<span class="nm">${esc(p.nome)}</span></div>`;
     });
-    html += `<div class="sol" data-sol>${SOL}OLIMPO</div>`;
+    html += `<div class="sol" data-sol>${SOL}OLIMPO</div><div class="ficheiros">${ficheirosHTML(m.ficheiros || [])}</div>`;
     const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : st.modo === 'toque' ? 'aponta e clica, ou toca ⌥ · setas e Enter · Esc fecha' : 'clica na app · Esc fecha';
-    html += `<div class="legenda" style="top:${ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}</div>`;
+    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}</div>`;
     roda.innerHTML = html;
     apontar();
+  }
+  /* Documentos abertos: pequenos asteroides com a extensão (PDF, DOCX…); o nome aparece ao apontar. */
+  function ficheirosHTML(l) {
+    return l.map((f, i) => {
+      const rad = angF(i, l.length) * Math.PI / 180, x = Math.round(Math.cos(rad) * ORB_FICH), y = Math.round(Math.sin(rad) * ORB_FICH);
+      const baixo = y > 40;
+      return `<div class="ficheiro" data-f="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--c:${f.cor};--i:${i}" title="${esc(f.nome)} · ${esc(f.app)}">
+        <span class="ext">${esc(f.ext)}</span><span class="nm ${baixo ? '' : 'cima'}">${esc(f.nome)}<small>${esc(f.app)}</small></span></div>`;
+    }).join('');
   }
   function apontar() {
     if (!st.aberto) return;
@@ -96,9 +118,16 @@
     const n = st.dados.planetas.length;
     let alvo = null;
     if (st.teclado) { if (d > 40 && st.moveu) st.teclado = false; else return; }   // escolha feita com as setas: o rato só manda quando se mexer
+    const nf = (st.dados.ficheiros || []).length;
     if (d < MORTO) alvo = st.moveu || st.modo !== 'manter' ? 'sol' : null;
-    else if (d > 280 && st.modo !== 'manter') alvo = null;     // longe do sistema: clicar fora fecha
-    else {
+    else if (d > (nf ? 250 : 280) && st.modo !== 'manter' && !(nf && d <= 250)) alvo = null;     // longe do sistema: clicar fora fecha
+    else if (nf && d > (ORB_EXT + ORB_FICH) / 2 - 4) {
+      // na órbita dos documentos: o mais perto na direção do rato
+      const a = Math.atan2(dy, dx) * 180 / Math.PI;
+      let best = -1, bestDiff = 999;
+      for (let i = 0; i < nf; i++) { const diff = Math.abs(((a - angF(i, nf)) % 360 + 540) % 360 - 180); if (diff < bestDiff) { bestDiff = diff; best = i; } }
+      alvo = best >= 0 && bestDiff <= Math.max(14, 180 / nf) ? 'f' + best : null;
+    } else {
       // o planeta cuja direção está mais perto da do rato
       const a = Math.atan2(dy, dx) * 180 / Math.PI;
       let best = -1, bestDiff = 999;
@@ -106,28 +135,31 @@
       alvo = best >= 0 && bestDiff <= 30 ? best : (d < 60 ? 'sol' : null);
     }
     st.alvo = alvo;
+    pintarAlvo(alvo);
+  }
+  function pintarAlvo(alvo) {
     roda.querySelectorAll('.planeta').forEach(el => el.classList.toggle('alvo', +el.dataset.i === alvo));
+    roda.querySelectorAll('.ficheiro').forEach(el => el.classList.toggle('alvo', 'f' + el.dataset.f === alvo));
     const sol = roda.querySelector('[data-sol]'); if (sol) sol.classList.toggle('alvo', alvo === 'sol');
     const c = document.getElementById('cometa');
-    if (c) {
-      if (typeof alvo === 'number') { const r = (alvo < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[alvo] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; }
-      else c.style.width = '0px';
-    }
+    if (!c) return;
+    const nf = (st.dados.ficheiros || []).length;
+    if (typeof alvo === 'number') { const r = (alvo < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[alvo] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; }
+    else if (typeof alvo === 'string' && alvo[0] === 'f') { const rad = angF(+alvo.slice(1), nf) * Math.PI / 180; c.style.width = (ORB_FICH - 16) + 'px'; c.style.transform = `rotate(${rad}rad)`; }
+    else c.style.width = '0px';
   }
   function marcar(i) {
     st.teclado = true; st.alvo = i;
-    roda.querySelectorAll('.planeta').forEach(el => el.classList.toggle('alvo', +el.dataset.i === i));
-    const sol = roda.querySelector('[data-sol]'); if (sol) sol.classList.toggle('alvo', i === 'sol');
-    const c = document.getElementById('cometa');
-    if (c) { if (typeof i === 'number') { const r = (i < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[i] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; } else c.style.width = '0px'; }
+    pintarAlvo(i);
   }
   function escolher() {
     if (!st.aberto) return;
     let id = null;
     if (typeof st.alvo === 'number') id = st.dados.planetas[st.alvo].id;
+    else if (typeof st.alvo === 'string' && st.alvo[0] === 'f') { const f = (st.dados.ficheiros || [])[+st.alvo.slice(1)]; id = f ? f.id : null; }
     else if (st.alvo === 'sol') id = 'olimpo';
     else if (!st.moveu && st.modo === 'manter') id = 'anterior';    // toque rápido: volta à app anterior
-    const el = typeof st.alvo === 'number' ? roda.querySelector(`.planeta[data-i="${st.alvo}"]`) : st.alvo === 'sol' ? roda.querySelector('[data-sol]') : null;
+    const el = typeof st.alvo === 'number' ? roda.querySelector(`.planeta[data-i="${st.alvo}"]`) : st.alvo === 'sol' ? roda.querySelector('[data-sol]') : typeof st.alvo === 'string' ? roda.querySelector(`.ficheiro[data-f="${st.alvo.slice(1)}"]`) : null;
     if (el) el.classList.add('escolhido');
     sair();
     api.call('universo:escolher', id);
@@ -154,10 +186,12 @@
     else if (/^Arrow/.test(ev.key)) {
       // setas: andam pelos planetas no sentido dos ponteiros do relógio (para cima/baixo: sol e Zeus)
       ev.preventDefault();
-      const n = st.dados.planetas.length;
-      let i = typeof st.alvo === 'number' ? st.alvo : -1;
-      if (ev.key === 'ArrowRight') i = (i + 1) % n;
-      else if (ev.key === 'ArrowLeft') i = i <= 0 ? n - 1 : i - 1;
+      const seq = st.dados.planetas.map((p, k) => k).concat((st.dados.ficheiros || []).map((f, k) => 'f' + k));
+      const n = seq.length;
+      const k = seq.indexOf(st.alvo);
+      let i;
+      if (ev.key === 'ArrowRight') i = seq[(k + 1) % n];
+      else if (ev.key === 'ArrowLeft') i = seq[k <= 0 ? n - 1 : k - 1];
       else if (ev.key === 'ArrowUp') i = 0;
       else i = 'sol';
       marcar(i);
