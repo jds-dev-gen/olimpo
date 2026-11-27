@@ -43,12 +43,16 @@ O menu **⋯** ao lado dos espaços tem Editar espaço, Novo projeto, Acrescenta
 
 Não há barra no ecrã. Para mudar de app chama-se o **Universo** à volta do ponteiro: o Olimpo é o sol, Zeus, Apolo e Ficheiros giram na órbita de dentro e as apps do espaço na de fora.
 
+- **Manter ⌥ e mexer o rato** (Mac): o Universo abre onde o rato estava; empurra para a app e larga ⌥. Escrever com ⌥ (@, [, {) não o abre, porque o rato não se mexe.
 - **⌥Tab**: mantém ⌥, carrega Tab, empurra o rato na direção da app e larga ⌥. Um toque rápido sem mexer volta à app anterior.
 - **Canto inferior esquerdo**: encosta o rato ao canto e clica no planeta.
 - O sol leva ao ecrã principal; a roda do rato muda de espaço; Esc fecha. Uma lua ao lado de um planeta quer dizer que a app está aberta.
 - Atalho, canto e a barra antiga (desligada) nas Definições.
 
 ## Ecrã principal
+
+O Continuar mostra uma imagem do que está em cada app: a janela das apps do Mac (o macOS pede uma vez a autorização "Gravação do ecrã"), a página do Apolo e das apps web, e a pré-visualização dos ficheiros. Desliga-se nas Definições.
+
 
 Debaixo da barra do Claude ficam os mosaicos das apps: **Zeus, Apolo e Ficheiros sempre**, e depois as apps que juntares a cada espaço (+ Acrescentar; clique direito para tirar). Por baixo, o Continuar e os módulos do espaço (Projetos, Ficheiros, Entrada, Todas as apps…).
 

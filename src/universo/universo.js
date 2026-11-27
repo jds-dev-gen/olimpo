@@ -95,6 +95,7 @@
     if (m.tipo === 'abrir') abrir(m);
     else if (m.tipo === 'dados' && st.aberto) { Object.assign(st.dados, m); desenhar(); }
     else if (m.tipo === 'fechar') { st.aberto = false; roda.hidden = true; }
+    else if (m.tipo === 'largar' && st.aberto) escolher();
   });
 
   window.addEventListener('mousemove', ev => {

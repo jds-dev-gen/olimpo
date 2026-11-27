@@ -24,6 +24,7 @@ const { Claude } = require('./claude');
 const { Web } = require('./web');
 const { Updater } = require('./updater');
 const { Universo } = require('./universo');
+const { Imagens } = require('./imagens');
 const PKG = require('../../package.json');
 
 app.setName('Olimpo');
@@ -40,6 +41,7 @@ let stopWatch = null;
 let summonedByShortcut = false;
 let updater = null;
 let universo = null;
+let imagens = null;
 
 /* Registo de erros (olimpo.log na pasta de dados), para se perceber o que correu mal. */
 let logFile = null;
@@ -368,6 +370,7 @@ function uiState() {
     claude: claude.status(),
     barra: !!store.get().definicoes.barra,
     zeus: zeusInfo(),
+    gravacaoEcra: imagens ? imagens.estado() : 'unknown',
     atualizacao: updater ? updater.status : null
   };
 }
@@ -409,6 +412,30 @@ function setupIPC() {
   handle('espaco:set', id => setEspaco(id));
   handle('search:local', q => search.local(q, store.get()));
   handle('open', t => openTarget(t));
+  /* imagens do Continuar: o que está a acontecer em cada app (pedidas à parte, para a fila aparecer logo) */
+  handle('continuar:imagens', async itens => {
+    const S = store.get();
+    if (S.definicoes.imagensContinuar === false) return {};
+    const out = {};
+    const precisaJanelas = itens.some(c => c.tipo === 'mac' || (c.tipo === 'zeus' && zeusApp()));
+    const janelas = precisaJanelas ? await imagens.janelas() : new Map();
+    const vista = async key => {
+      const v = web.views.get(key);
+      if (!v || v.webContents.isDestroyed()) return '';
+      try { const img = await v.webContents.capturePage(); return img.isEmpty() ? '' : 'data:image/jpeg;base64,' + img.resize({ width: 560 }).toJPEG(72).toString('base64'); } catch (e) { return ''; }
+    };
+    for (const c of itens) {
+      const a = c.alvo || {};
+      let url = '';
+      if (c.tipo === 'zeus') url = zeusApp() ? janelas.get('Zeus') : await vista('tab:' + ((web.current() || {}).id));
+      else if (c.tipo === 'mac') { const inst = apps.installed().find(x => x.id === a.mac); url = janelas.get(inst ? inst.nome : c.app) || janelas.get(c.app); }
+      else if (c.tipo === 'apolo' || c.tipo === 'projeto') url = await vista('app:apolo');
+      else if (c.tipo === 'web' && a.app) url = await vista('app:' + a.app);
+      else if (c.tipo === 'ficheiro' && a.ficheiro) url = P.isMac ? await miniaturaMac(P.expand(a.ficheiro), 480) : '';
+      if (url) out[c.id] = url;
+    }
+    return out;
+  });
   handle('continuar', async () => {
     let recent = [];
     try { recent = await files.recent({ limit: 10 }); } catch (e) { /* sem Spotlight */ }
@@ -594,6 +621,7 @@ function setupIPC() {
     if (d.arranque !== before.arranque) setLoginItem(d.arranque);
     if (d.atalho !== before.atalho || d.atalhoUniverso !== before.atalhoUniverso) registerShortcut();
     if (d.cantoUniverso !== before.cantoUniverso && universo) universo.canto(d.cantoUniverso !== false);
+    if (d.optionUniverso !== before.optionUniverso && universo) universo.option(d.optionUniverso !== false);
     if (d.barra !== before.barra) { if (d.barra && !dock) { createDock(); updateDock(); } else if (!d.barra && dock) { dock.destroy(); dock = null; } }
     if (patch.ficheiros) { if (stopWatch) stopWatch(); stopWatch = files.watchEntrada(store.get().ficheiros, () => send('entrada', null)); }
     return true;
@@ -684,13 +712,14 @@ app.whenReady().then(() => {
   setupIPC();
   store.onChange(() => send('state', uiState()));
   if (!TEST && store.get().definicoes.barra) createDock();
+  imagens = new Imagens({ log });
   universo = new Universo({
     store, apps, zeusApp, log,
     running: () => running,
     preload: path.join(__dirname, '..', 'preload', 'ui.js')
   });
   universo.aposAbrir = () => { if (P.isMac) refreshRunning().then(() => universo.atualizar()).catch(() => {}); };
-  if (!TEST) { universo.criar(); universo.canto(store.get().definicoes.cantoUniverso !== false); }
+  if (!TEST) { universo.criar(); universo.canto(store.get().definicoes.cantoUniverso !== false); universo.option(store.get().definicoes.optionUniverso !== false); }
   updater = new Updater({
     getRepo: () => (PKG.olimpo && PKG.olimpo.updateRepo) || '',
     isEnabled: () => store.get().definicoes.autoUpdate !== false,
@@ -717,7 +746,7 @@ app.whenReady().then(() => {
 app.on('second-instance', () => showMain({ casa: true }));
 app.on('activate', () => showMain());
 app.on('before-quit', () => { app.__quitting = true; try { store && store.saveNow(); } catch (e) { /* ok */ } });
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (universo) universo.option(false); });
 app.on('window-all-closed', () => { if (!P.isMac) app.quit(); });
 
 // o Olimpo também abre ficheiros arrastados para o ícone (Mac)

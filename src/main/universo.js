@@ -2,13 +2,14 @@
 /*
  * Universo: troca de apps sem barra no ecrã.
  * O Olimpo é o sol; Zeus, Apolo e Ficheiros giram na órbita de dentro; as apps do espaço na de fora.
- * Chama-se com ⌥Tab (mantém ⌥, empurra o rato na direção da app, larga ⌥) ou encostando o rato
+ * Chama-se mantendo ⌥ e mexendo o rato (larga ⌥ para escolher), com ⌥Tab, ou encostando o rato
  * ao canto inferior esquerdo (e clicando no planeta).
  *
  * É uma janela transparente por cima de tudo; no Mac é um painel "não ativador" (NSPanel), para
  * receber o teclado e o rato sem trazer o Olimpo para a frente das outras apps.
  */
 const { BrowserWindow, screen, globalShortcut } = require('electron');
+const { spawn } = require('child_process');
 const path = require('path');
 const P = require('./platform');
 
@@ -120,6 +121,65 @@ class Universo {
       if (!ok) this.log('Atalho do Universo ocupado: ' + this.acc);
       return ok;
     } catch (e) { this.log('Atalho do Universo inválido: ' + this.acc); return false; }
+  }
+
+  /*
+   * Manter ⌥ e mexer o rato (Mac). O macOS não deixa usar só o ⌥ como atalho, mas deixa ler o
+   * estado das teclas modificadoras: um pequeno processo (osascript, JavaScript for Automation)
+   * pergunta-o ~30 vezes por segundo e avisa quando muda. Com ⌥ sozinho carregado, se o rato se
+   * mexer mais de 26 px, o Universo abre onde o movimento começou; largar ⌥ escolhe.
+   * Carregar ⌥ e uma tecla (para escrever @, [ ou {) não mexe o rato, por isso não abre.
+   */
+  option(ligado) {
+    if (this.optProc) { try { this.optProc.kill(); } catch (e) { /* ok */ } this.optProc = null; }
+    clearInterval(this.optTimer);
+    if (!ligado || !P.isMac) return;
+    const js = [
+      "ObjC.import('CoreGraphics');",
+      'var last = -1;',
+      'while (true) {',
+      '  var f = $.CGEventSourceFlagsState(0);',
+      '  var alt = (f & 0x80000) ? 1 : 0, outras = (f & (0x100000 | 0x40000 | 0x20000)) ? 1 : 0;',
+      '  var v = alt * 2 + outras;',
+      '  if (v !== last) { console.log(String(v)); last = v; }',
+      '  delay(0.03);',
+      '}'
+    ].join('\n');
+    const proc = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', js], { stdio: ['ignore', 'ignore', 'pipe'] });
+    this.optProc = proc;
+    let buf = '';
+    proc.stderr.on('data', d => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^\d$/.test(l)) this.optionMudou(+l === 2); else if (l) this.log('option: ' + l); }
+    });
+    proc.on('exit', code => {
+      if (this.optProc !== proc) return;
+      this.optProc = null;
+      this.log('vigia do ⌥ terminou (' + code + ')');
+      // volta a tentar daqui a pouco, no máximo de minuto a minuto
+      setTimeout(() => { if (!this.optProc && this.optLigado) this.option(true); }, 60000);
+    });
+    this.optLigado = true;
+  }
+  optionMudou(sozinho) {
+    clearInterval(this.optTimer);
+    if (sozinho) {
+      if (this.aberto) return;
+      const p0 = screen.getCursorScreenPoint();
+      this.optTimer = setInterval(() => {
+        const p = screen.getCursorScreenPoint();
+        if (Math.hypot(p.x - p0.x, p.y - p0.y) > 26) {
+          clearInterval(this.optTimer);
+          this.porOption = true;
+          this.abrir('manter', p0).catch(e => this.log('universo: ' + e.message));
+        }
+      }, 25);
+    } else if (this.aberto && this.porOption && this.win) {
+      // largou ⌥: escolhe o planeta para onde aponta (a janela pode não ter recebido a tecla)
+      this.porOption = false;
+      this.win.webContents.send('universo', { tipo: 'largar' });
+    } else this.porOption = false;
   }
 
   /* Canto inferior esquerdo: vê a posição do rato 6 vezes por segundo (custa praticamente nada). */

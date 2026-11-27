@@ -49,6 +49,8 @@ function inicial() {
       autoUpdate: true,
       atalhoUniverso: 'Alt+Tab',
       cantoUniverso: true,
+      optionUniverso: true,
+      imagensContinuar: true,
       barra: false,
       atalho: 'Alt+Space',
       cidade: { nome: 'Lisboa', lat: 38.7223, lon: -9.1393 }

@@ -247,6 +247,13 @@
         <span class="titulo">${esc(c.titulo)}</span>
         <span class="quando">${esc(O.quando(c.t))}</span></button>`;
     });
+    // imagens do que está a acontecer em cada app (chegam depois)
+    O.api.call('continuar:imagens', list).then(imgs => {
+      list.forEach((c, i) => {
+        const el = O.$(`[data-cont="${i}"]`, fila);
+        if (el && imgs[c.id]) { el.classList.add('com-imagem'); el.style.setProperty('--img', `url("${imgs[c.id]}")`); }
+      });
+    }).catch(() => {});
     while (cards.length < 5) cards.push(`<div class="cont fantasma">${cards.length === list.length ? 'O que usares aparece aqui' : ''}</div>`);
     fila.innerHTML = cards.join('');
     O.preencherIcones(fila);
