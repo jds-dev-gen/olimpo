@@ -2,7 +2,8 @@
 /*
  * Universo: troca de apps sem barra no ecrã.
  * O Olimpo é o sol; Zeus, Apolo e Ficheiros giram na órbita de dentro; as apps do espaço na de fora.
- * Chama-se mantendo ⌥ e mexendo o rato (larga ⌥ para escolher), com ⌥Tab, ou encostando o rato
+ * Chama-se com um toque no ⌥ (escolhe-se com um clique, outro toque no ⌥ ou as setas e Enter), mantendo ⌥
+ * e mexendo o rato (larga ⌥ para escolher), com ⌥Tab, ou encostando o rato
  * ao canto inferior esquerdo (e clicando no planeta).
  *
  * É uma janela transparente por cima de tudo; no Mac é um painel "não ativador" (NSPanel), para
@@ -136,13 +137,21 @@ class Universo {
     if (!ligado || !P.isMac) return;
     const js = [
       "ObjC.import('CoreGraphics');",
-      'var last = -1;',
+      // teclas e cliques desde que a sessão começou (para saber se o ⌥ foi tocado sozinho)
+      'function n() { return $.CGEventSourceCounterForEventType(0, 10) + $.CGEventSourceCounterForEventType(0, 1) + $.CGEventSourceCounterForEventType(0, 3) + $.CGEventSourceCounterForEventType(0, 25); }',
+      'var last = 0, t0 = 0, c0 = 0, sujo = false;',
       'while (true) {',
       '  var f = $.CGEventSourceFlagsState(0);',
       '  var alt = (f & 0x80000) ? 1 : 0, outras = (f & (0x100000 | 0x40000 | 0x20000)) ? 1 : 0;',
       '  var v = alt * 2 + outras;',
-      '  if (v !== last) { console.log(String(v)); last = v; }',
-      '  delay(0.03);',
+      '  if (v !== last) {',
+      '    console.log(String(v));',
+      '    if (v === 2 && last === 0) { t0 = Date.now(); c0 = n(); sujo = false; }',
+      '    if (v === 3 || v === 1) sujo = true;',
+      "    if (v === 0 && last === 2 && !sujo && Date.now() - t0 < 450 && n() === c0) console.log('T');",
+      '    last = v;',
+      '  }',
+      '  delay(0.02);',
       '}'
     ].join('\n');
     const proc = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', js], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -151,7 +160,7 @@ class Universo {
     proc.stderr.on('data', d => {
       buf += d;
       let i;
-      while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^\d$/.test(l)) this.optionMudou(+l === 2); else if (l) this.log('option: ' + l); }
+      while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (/^\d$/.test(l)) this.optionMudou(+l === 2); else if (l === 'T') this.toque(); else if (l) this.log('option: ' + l); }
     });
     proc.on('exit', code => {
       if (this.optProc !== proc) return;
@@ -161,6 +170,12 @@ class Universo {
       setTimeout(() => { if (!this.optProc && this.optLigado) this.option(true); }, 60000);
     });
     this.optLigado = true;
+  }
+  /* Toque no ⌥ (carregar e largar sem mais nada): abre o Universo; com ele aberto, escolhe. */
+  toque() {
+    if (this.aberto) { if (this.win) this.win.webContents.send('universo', { tipo: 'largar' }); return; }
+    this.porOption = false;
+    this.abrir('toque').catch(e => this.log('universo: ' + e.message));
   }
   optionMudou(sozinho) {
     clearInterval(this.optTimer);

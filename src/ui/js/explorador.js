@@ -138,6 +138,7 @@
   function abrirItem(f) {
     if (!f) return;
     if (f.kind === 'pasta') ir(f.path);
+    else if (O.visor.serve(f)) { const l = (X.vistos || []).filter(O.visor.serve); O.visor.abrir(l, l.indexOf(f)); }
     else O.api.call('files:open', f.path);
   }
   const selecionados = () => (X.vistos || []).filter(i => X.sel.has(i.path));
@@ -183,7 +184,8 @@
     const lst = X.sel.has(f.path) ? selecionados() : [f];
     const um = lst.length === 1;
     O.menu(anchor, [
-      { label: um && f.kind === 'pasta' ? 'Abrir pasta' : 'Abrir', run: () => lst.forEach(abrirItem) },
+      { label: um && f.kind === 'pasta' ? 'Abrir pasta' : 'Ver no Olimpo', run: () => lst.forEach(abrirItem) },
+      ...(f.kind !== 'pasta' ? [{ label: 'Abrir na app', run: () => lst.forEach(i => O.api.call('files:open', i.path)) }] : []),
       ...(um ? [{ label: 'Mudar o nome…', run: () => mudarNome(f) }] : []),
       { label: 'Mostrar no Finder', run: () => O.api.call('files:reveal', f.path) },
       ...(um ? [{ label: 'Copiar caminho', run: () => { O.api.call('copiar', f.path); O.toast('Caminho copiado.'); } }] : []),
@@ -252,6 +254,7 @@
       else if (ev.key === '[' && mod) { ev.preventDefault(); atras(); }
       else if (ev.key === ']' && mod) { ev.preventDefault(); frente(); }
       else if (ev.key.toLowerCase() === 'n' && mod && ev.shiftKey) { ev.preventDefault(); novaPasta(); }
+      else if (ev.key === ' ' && !mod) { ev.preventDefault(); const s = selecionados().filter(O.visor.serve); if (s.length) { const l = (X.vistos || []).filter(O.visor.serve); O.visor.abrir(l, l.indexOf(s[0])); } }
       else if (ev.key === 'Escape' && X.sel.size) { ev.stopPropagation(); X.sel.clear(); desenhar(); }
       else if (ev.key.length === 1 && !mod && !ev.altKey) { filtro.focus(); }
     };

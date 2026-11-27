@@ -507,6 +507,10 @@ function setupIPC() {
   handle('files:recent', opts => files.recent(opts));
   handle('files:entrada', () => files.entrada(store.get().ficheiros));
   handle('files:list', (dir, opts) => files.listDir(dir, opts || {}));
+  handle('files:describe', paths => files.describe((paths || []).map(P.expand)));
+  handle('files:texto', async p => {
+    try { const fd = await fs.promises.open(P.expand(p), 'r'); const buf = Buffer.alloc(400 * 1024); const { bytesRead } = await fd.read(buf, 0, buf.length, 0); await fd.close(); return buf.subarray(0, bytesRead).toString('utf8') + (bytesRead === buf.length ? '\n\n… (o resto do ficheiro não é mostrado)' : ''); } catch (e) { return null; }
+  });
   handle('files:mkdir', (dir, nome) => files.mkdir(dir, nome));
   handle('files:rename', (p, novo) => files.rename(p, novo));
   handle('files:volumes', () => files.volumes());

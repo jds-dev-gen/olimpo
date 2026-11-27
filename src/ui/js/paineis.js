@@ -15,6 +15,12 @@
     sync: () => {
       if (!O.api) return;
       const list = [];
+      // o visor de documentos (PDF) tapa tudo o resto
+      if (O.visor && O.visor.aberto) {
+        O.$$('#visor [data-view]').forEach(el => { const r = el.getBoundingClientRect(); if (r.width > 10) list.push({ key: el.dataset.view, rect: { x: r.left, y: r.top, width: r.width, height: r.height }, radius: 12 }); });
+        O.api.call('web:layout', list);
+        return;
+      }
       const tapado = O.temFolha() || O._menu || O.vista !== 'painel';
       if (!tapado) {
         O.$$('#paineis [data-view]').forEach(el => {

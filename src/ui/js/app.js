@@ -45,7 +45,7 @@
     }
     if (alvo.mac) { O.api.call('open', { mac: alvo.mac }); return; }
     if (alvo.projeto) { O.abrirProjeto(alvo.projeto, deEl); return; }
-    if (alvo.ficheiro) { O.api.call('files:open', alvo.ficheiro); return; }
+    if (alvo.ficheiro) { O.visor.abrirCaminho(alvo.ficheiro); return; }
     if (alvo.url) { O.api.call('web:newTab', alvo.url).then(() => O.abrirPainel({ tipo: 'zeus' }, deEl)); return; }
     if (alvo.acao) { O.acao(alvo.acao, deEl); return; }
     if (alvo.espaco) { O.mudarEspaco(alvo.espaco); }

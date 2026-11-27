@@ -68,7 +68,9 @@
       const act = ev.target.closest('[data-act]');
       const f = byP.get(row.dataset.f); if (!f) return;
       if (act) { ev.stopPropagation(); if (extra) extra(act.dataset.act, f, act); return; }
-      if (f.kind === 'pasta') O.abrirFicheiros({ pasta: f.path }); else O.api.call('files:open', f.path);
+      if (f.kind === 'pasta') O.abrirFicheiros({ pasta: f.path });
+      else if (O.visor.serve(f)) { const l = list.filter(O.visor.serve); O.visor.abrir(l, l.indexOf(f)); }
+      else O.api.call('files:open', f.path);
     });
     box.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('[data-f]')) ev.target.click(); });
     box.addEventListener('contextmenu', ev => {
@@ -87,7 +89,8 @@
   O.menuFicheiro = (anchor, f) => {
     const projs = O.S.projetos;
     O.menu(anchor, [
-      { label: 'Abrir', run: () => O.api.call('files:open', f.path) },
+      { label: 'Ver no Olimpo', run: () => O.visor.abrir([f], 0) },
+      { label: 'Abrir na app', run: () => O.api.call('files:open', f.path) },
       { label: 'Mostrar no Finder', run: () => O.api.call('files:reveal', f.path) },
       ...(projs.length ? [{ label: 'Arrumar num projeto…', run: () => O.folhaArrumar(f) }] : []),
       '-',
@@ -164,7 +167,7 @@
     if (n !== pedido) return;
     const rb = O.$('#f-recentes');
     rb.innerHTML = rec.length ? rec.map(f => `<button class="recente ol-h" data-f="${esc(f.path)}">${O.ext(f)}<span><span class="n">${esc(f.nome)}</span><span class="w">${esc(O.quando(f.usado || f.mtime))}</span></span></button>`).join('') : '<div class="vazio">Ainda sem ficheiros recentes.</div>';
-    rb.onclick = ev => { const b = ev.target.closest('[data-f]'); if (b) O.api.call('files:open', b.dataset.f); };
+    rb.onclick = ev => { const b = ev.target.closest('[data-f]'); if (!b) return; const l = rec.filter(O.visor.serve); const f = rec.find(x => x.path === b.dataset.f); if (O.visor.serve(f)) O.visor.abrir(l, l.indexOf(f)); else O.api.call('files:open', f.path); };
     rb.oncontextmenu = ev => { const b = ev.target.closest('[data-f]'); if (!b) return; ev.preventDefault(); const f = rec.find(x => x.path === b.dataset.f); O.menuFicheiro(b, f); };
     O.preencherMiniaturas(rb);
   }

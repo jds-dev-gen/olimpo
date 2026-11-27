@@ -27,7 +27,7 @@
   const st = { aberto: false, modo: null, ox: 0, oy: 0, mx: 0, my: 0, alvo: null, moveu: false, dados: null, verificado: false };
 
   function abrir(m) {
-    st.dados = m; st.modo = m.modo; st.aberto = true; st.alvo = null; st.moveu = false; st.verificado = false;
+    st.dados = m; st.modo = m.modo; st.aberto = true; st.alvo = null; st.moveu = false; st.verificado = false; st.teclado = false;
     const w = window.innerWidth, h = window.innerHeight, r = 215;
     st.ox = Math.min(w - r, Math.max(r, m.x)); st.oy = Math.min(h - r, Math.max(r, m.y));
     st.mx = m.x; st.my = m.y;
@@ -50,7 +50,7 @@
         <span class="ic">${cara}</span>${p.aberta ? '<span class="lua" title="Aberta"></span>' : ''}<span class="nm">${esc(p.nome)}</span></div>`;
     });
     html += `<div class="sol" data-sol>${SOL}OLIMPO</div>`;
-    const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : 'clica na app · Esc fecha';
+    const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : st.modo === 'toque' ? 'aponta e clica, ou toca ⌥ · setas e Enter · Esc fecha' : 'clica na app · Esc fecha';
     html += `<div class="legenda" style="top:${ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}</div>`;
     roda.innerHTML = html;
     apontar();
@@ -61,8 +61,9 @@
     if (d > 8) st.moveu = true;
     const n = st.dados.planetas.length;
     let alvo = null;
-    if (d < MORTO) alvo = st.moveu || st.modo === 'clique' ? 'sol' : null;
-    else if (d > 280 && st.modo === 'clique') alvo = null;     // longe do sistema: clicar fora fecha
+    if (st.teclado) { if (d > 40 && st.moveu) st.teclado = false; else return; }   // escolha feita com as setas: o rato só manda quando se mexer
+    if (d < MORTO) alvo = st.moveu || st.modo !== 'manter' ? 'sol' : null;
+    else if (d > 280 && st.modo !== 'manter') alvo = null;     // longe do sistema: clicar fora fecha
     else {
       // o planeta cuja direção está mais perto da do rato
       const a = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -78,6 +79,13 @@
       if (typeof alvo === 'number') { const r = (alvo < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[alvo] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; }
       else c.style.width = '0px';
     }
+  }
+  function marcar(i) {
+    st.teclado = true; st.alvo = i;
+    roda.querySelectorAll('.planeta').forEach(el => el.classList.toggle('alvo', +el.dataset.i === i));
+    const sol = roda.querySelector('[data-sol]'); if (sol) sol.classList.toggle('alvo', i === 'sol');
+    const c = document.getElementById('cometa');
+    if (c) { if (typeof i === 'number') { const r = (i < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[i] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; } else c.style.width = '0px'; }
   }
   function escolher() {
     if (!st.aberto) return;
@@ -106,7 +114,19 @@
   window.addEventListener('keydown', ev => {
     if (!st.aberto) return;
     if (ev.key === 'Escape') { ev.preventDefault(); fechar(); }
-    else if (ev.key === 'Enter') { ev.preventDefault(); escolher(); }
+    else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (st.alvo == null) { st.alvo = 'sol'; } escolher(); }
+    else if (/^Arrow/.test(ev.key)) {
+      // setas: andam pelos planetas no sentido dos ponteiros do relógio (para cima/baixo: sol e Zeus)
+      ev.preventDefault();
+      const n = st.dados.planetas.length;
+      let i = typeof st.alvo === 'number' ? st.alvo : -1;
+      if (ev.key === 'ArrowRight') i = (i + 1) % n;
+      else if (ev.key === 'ArrowLeft') i = i <= 0 ? n - 1 : i - 1;
+      else if (ev.key === 'ArrowUp') i = 0;
+      else i = 'sol';
+      marcar(i);
+    }
+    else if (/^[1-8]$/.test(ev.key) && +ev.key <= st.dados.planetas.length) { ev.preventDefault(); marcar(+ev.key - 1); escolher(); }
     else if (ev.key === 'Tab') { ev.preventDefault(); }   // ⌥Tab outra vez com a roda aberta não faz nada
   });
   window.addEventListener('mousedown', ev => {

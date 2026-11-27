@@ -212,7 +212,7 @@
   function ligarModulos(box) {
     box.onclick = ev => {
       const fi = ev.target.closest('[data-ficheiro]');
-      if (fi) { ev.stopPropagation(); O.api.call('files:open', fi.dataset.ficheiro); return; }
+      if (fi) { ev.stopPropagation(); O.visor.abrirCaminho(fi.dataset.ficheiro); return; }
       const pj = ev.target.closest('[data-projeto]');
       if (pj) { ev.stopPropagation(); O.abrirProjeto(pj.dataset.projeto, pj); return; }
       const ac = ev.target.closest('[data-acao]');
