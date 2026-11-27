@@ -1,7 +1,7 @@
 {
   "name": "olimpo",
   "productName": "Olimpo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Olimpo — a interface pessoal que substitui a secretária do Mac",
   "main": "src/main/main.js",
   "private": true,
@@ -19,6 +19,9 @@
     "@electron/fuses": "^2.1.3",
     "@electron/packager": "^20.3.0",
     "electron": "45.4.1"
+  },
+  "olimpo": {
+    "updateRepo": "jds-dev-gen/Olimpo"
   },
   "repository": {
     "type": "git",

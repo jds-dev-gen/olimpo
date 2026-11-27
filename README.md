@@ -6,6 +6,8 @@ Interface pessoal que substitui a secretária do Mac: abre quando o Mac liga, oc
 
 **Versão pronta:** em *Releases*, cada versão traz `Olimpo-<versão>-mac-arm64.zip` (Apple Silicon) e `…-mac-x64.zip` (Intel). Abre o zip e arrasta o Olimpo para as Aplicações. Como a assinatura é ad-hoc (sem certificado da Apple), da primeira vez: clique direito › Abrir.
 
+Depois disso o Olimpo atualiza-se sozinho: procura versões novas ao abrir e de 4 em 4 horas, confirma a soma de verificação e instala-a ao reiniciar (ou ao fechar). Desliga-se nas Definições.
+
 **A partir do código:**
 
 ```bash

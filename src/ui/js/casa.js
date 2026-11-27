@@ -66,6 +66,7 @@
     O.$('#rodape').textContent = atalho + ' traz esta barra para a frente em qualquer app';
     relogio();
     renderModulos();
+    C.aviso();
   };
 
   function relogio() {
@@ -400,6 +401,16 @@
       if (x) x.onclick = async () => { await O.api.call('proposta:cancelar', p.id); p.estado = 'cancelada'; el.outerHTML = propostaHTML(p); };
     });
   }
+
+  /* rodapé: o atalho, ou a versão nova pronta a instalar */
+  C.aviso = () => {
+    const r = O.$('#rodape'); if (!r) return;
+    const u = O.atualizacao;
+    if (u && u.state === 'ready') {
+      r.innerHTML = `A versão ${esc(u.version)} do Olimpo está pronta. <button class="btn peq" id="reiniciar" style="margin-left:8px">Reiniciar e atualizar</button>${u.message ? ` <span class="erro-txt">${esc(u.message)}</span>` : ''}`;
+      O.$('#reiniciar').onclick = () => O.api.call('update:install');
+    }
+  };
 
   C.focar = () => { const i = O.$('#cmd'); if (i) { i.focus(); i.select(); } };
 })();

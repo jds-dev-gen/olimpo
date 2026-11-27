@@ -144,6 +144,9 @@
     O.api.on('cmd', aoComando);
     O.api.on('claude', ({ runId, ev }) => { const h = O.claudeRuns[runId]; if (h) h(ev); if (ev.type === 'done') setTimeout(() => { delete O.claudeRuns[runId]; }, 60000); });
     O.api.on('space', ev => O.aoEspaco(ev));
+    O.atualizacao = st.atualizacao;
+    O.api.on('update', u => { O.atualizacao = u; O.casa.aviso(); });
+    O.casa.aviso();
     O.api.on('entrada', () => { O.casa.entrada(); O.aoEntrada(); });
     setTimeout(() => O.casa.focar(), 300);
   }

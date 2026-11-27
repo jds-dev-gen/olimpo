@@ -5,7 +5,7 @@
  */
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const EVENTS = new Set(['state', 'web', 'claude', 'space', 'entrada', 'cmd', 'dock']);
+const EVENTS = new Set(['state', 'web', 'claude', 'space', 'entrada', 'cmd', 'dock', 'update']);
 
 contextBridge.exposeInMainWorld('olimpo', {
   call: (ch, ...args) => ipcRenderer.invoke(ch, ...args),

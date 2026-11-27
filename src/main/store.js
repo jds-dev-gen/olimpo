@@ -46,6 +46,7 @@ function inicial() {
       modeloClaude: 'claude-opus-5-5',
       esforcoClaude: 'medium',
       arranque: true,
+      autoUpdate: true,
       atalho: 'Alt+Space',
       cidade: { nome: 'Lisboa', lat: 38.7223, lon: -9.1393 }
     },

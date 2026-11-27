@@ -192,6 +192,8 @@
         <div class="linha"><label style="flex:1">Modelo<span class="campo"><select name="modelo">${['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'].map(m => `<option ${m === d.modeloClaude ? 'selected' : ''}>${m}</option>`).join('')}</select></span></label>
           <label style="flex:1">Esforço<span class="campo"><select name="esforco">${[['low', 'Rápido'], ['medium', 'Normal'], ['high', 'Mais cuidado']].map(([v, n]) => `<option value="${v}" ${v === d.esforcoClaude ? 'selected' : ''}>${n}</option>`).join('')}</select></span></label></div>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="arranque" ${d.arranque ? 'checked' : ''}> Abrir o Olimpo quando o computador liga</label>
+        <div class="linha" style="font-size:14px;flex-wrap:wrap"><label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="autoUpdate" ${d.autoUpdate !== false ? 'checked' : ''}> Atualizar sozinho</label>
+          <span class="dica" id="df-upd" style="flex:1"></span><button type="button" class="btn peq" data-upd>Procurar agora</button></div>
         ${mac ? `<div class="caixa" style="display:grid;gap:10px"><b style="font-weight:500">Secretária do Mac</b><span class="dica" style="font-size:13px">Esconde a Dock (a barra do Olimpo substitui-a) e os ícones da secretária. Podes desfazer aqui a qualquer momento.</span>
           <div class="linha"><button type="button" class="btn" data-limpar>Esconder Dock e secretária</button><button type="button" class="btn fantasma" data-desfazer>Desfazer</button></div></div>` : ''}
         <div class="rodape-f"><button type="button" class="btn fantasma" data-sair>Sair do Olimpo</button><button class="btn prim">Guardar</button></div>
@@ -202,11 +204,15 @@
       let apolo = x.apolo.value.trim(); if (apolo && !/^https?:\/\//.test(apolo)) apolo = 'https://' + apolo;
       await O.api.call('definicoes:guardar', {
         nome: x.nome.value,
-        definicoes: { apoloUrl: apolo, atalho: x.atalho.value.trim() || 'Alt+Space', modeloClaude: x.modelo.value, esforcoClaude: x.esforco.value, arranque: x.arranque.checked },
+        definicoes: { autoUpdate: x.autoUpdate.checked, apoloUrl: apolo, atalho: x.atalho.value.trim() || 'Alt+Space', modeloClaude: x.modelo.value, esforcoClaude: x.esforco.value, arranque: x.arranque.checked },
         ficheiros: { entrada: x.entrada.value.split(',').map(s => s.trim()).filter(Boolean), entradaDias: Math.max(1, +x.dias.value || 14), pastaProjetos: x.projetos.value.trim() || '~/Projetos', cacheDaVinci: x.davinci.value.trim() }
       });
       O.fecharFolha(); O.toast('Guardado.');
     };
+    const UPD = { idle: '', checking: 'A procurar…', uptodate: 'Tens a versão mais recente.', downloading: 'A descarregar…', ready: 'Versão nova pronta: reinicia para instalar.', norepo: 'Sem repositório de versões.', unsupported: '', error: 'Não consegui ver: ' };
+    const mostrar = u => { const el = O.$('#df-upd', f); if (el && u) el.textContent = u.state === 'unsupported' ? u.message : (UPD[u.state] || '') + (u.state === 'error' ? u.message : u.state === 'ready' ? ' (' + u.version + ')' : ''); };
+    mostrar(O.atualizacao);
+    O.$('[data-upd]', f).onclick = async () => mostrar(await O.api.call('update:check'));
     const lim = O.$('[data-limpar]', f);
     if (lim) lim.onclick = async () => {
       if (!await O.confirmar({ titulo: 'Esconder a Dock e a secretária?', texto: 'A Dock passa a esconder-se sozinha e os ícones da secretária deixam de aparecer (os ficheiros ficam onde estão). O Finder e a Dock reiniciam.', ok: 'Esconder' })) return;

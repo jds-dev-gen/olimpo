@@ -22,6 +22,8 @@ const activity = require('./activity');
 const { Space } = require('./space');
 const { Claude } = require('./claude');
 const { Web } = require('./web');
+const { Updater } = require('./updater');
+const PKG = require('../../package.json');
 
 app.setName('Olimpo');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -35,6 +37,7 @@ const panel = { aberto: null, split: false };   // o que a interface tem aberto 
 let mainFocused = false;
 let stopWatch = null;
 let summonedByShortcut = false;
+let updater = null;
 
 /* ------------------------------------------------------------------ */
 /* Janelas                                                             */
@@ -308,7 +311,8 @@ function uiState() {
     plataforma: process.platform,
     versao: app.getVersion(),
     painel: panel,
-    claude: claude.status()
+    claude: claude.status(),
+    atualizacao: updater ? updater.status : null
   };
 }
 
@@ -491,6 +495,10 @@ function setupIPC() {
     if (patch.ficheiros) { if (stopWatch) stopWatch(); stopWatch = files.watchEntrada(store.get().ficheiros, () => send('entrada', null)); }
     return true;
   });
+  /* ---------- atualizações (versões publicadas no GitHub) ---------- */
+  handle('update:status', () => updater ? updater.status : null);
+  handle('update:check', () => updater ? updater.check(true) : null);
+  handle('update:install', () => updater ? updater.install() : { ok: false });
   handle('mac:limparSecretaria', desfazer => limparSecretaria(desfazer));
   handle('app:esconder', () => { if (P.isMac) app.hide(); else if (win) win.minimize(); });
   handle('app:sair', () => { app.__quitting = true; app.quit(); });
@@ -545,6 +553,12 @@ app.whenReady().then(() => {
   setupIPC();
   store.onChange(() => send('state', uiState()));
   if (!TEST) createDock();
+  updater = new Updater({
+    getRepo: () => (PKG.olimpo && PKG.olimpo.updateRepo) || '',
+    isEnabled: () => store.get().definicoes.autoUpdate !== false,
+    onStatus: st => send('update', st)
+  });
+  if (!TEST) updater.start();
   registerShortcut();
   setLoginItem(store.get().definicoes.arranque);
   stopWatch = files.watchEntrada(store.get().ficheiros, () => send('entrada', null));
