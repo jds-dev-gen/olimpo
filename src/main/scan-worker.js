@@ -21,6 +21,12 @@ const kindOf = n => EXT_KIND[path.extname(n).slice(1).toLowerCase()] || 'outros'
 
 const MAX_DEPTH = 4, KEEP = 40, BIG = 100 * 1024 * 1024, DUP_MIN = 1024 * 1024;
 const SKIP = new Set(['.Trash', 'Containers', 'Group Containers', '.DocumentRevisions-V100', '.Spotlight-V100', '.fseventsd', 'node_modules_cache']);
+/*
+ * Pastas na nuvem (iCloud Drive, Google Drive, Dropbox, OneDrive…): ler lá dentro pode obrigar o macOS a ir
+ * buscar ficheiros à internet e o varrimento ficava preso. Não ocupam (quase) nada no disco até serem
+ * descarregados; ficam de fora.
+ */
+const NUVEM = new Set(['CloudStorage', 'Mobile Documents', 'CloudDocs', 'FileProvider']);
 const byKind = { video: 0, audio: 0, apps: 0, doc: 0, img: 0, outros: 0 };
 const bigFiles = [], oldDownloads = [], caches = [];
 const bySize = new Map();
@@ -49,7 +55,7 @@ function walk(dir, depth, forceKind) {
   const inDownloads = downloads && (dir === downloads);
   const isCache = davinci.has(dir) || /^(CacheClip|ProxyMedia|\.gallery)$/.test(node.nome) && /DaVinci|Resolve|Movies|CacheClip/i.test(dir);
   for (const ent of ents) {
-    if (SKIP.has(ent.name)) continue;
+    if (SKIP.has(ent.name) || NUVEM.has(ent.name)) continue;
     const p = path.join(dir, ent.name);
     if (ent.isSymbolicLink()) continue;
     if (ent.isDirectory()) {
@@ -102,10 +108,12 @@ function hashFile(p, partial) {
 function findDups() {
   const groups = [];
   let hashedBytes = 0;
-  const LIMIT = 20 * 1024 * 1024 * 1024;   // no máximo 20 GB lidos para comparar
-  const cands = [...bySize.entries()].filter(([, l]) => l.length > 1).sort((a, b) => b[0] * b[1].length - a[0] * a[1].length);
+  const LIMIT = 4 * 1024 * 1024 * 1024;    // no máximo 4 GB lidos para comparar
+  const fim = Date.now() + 3 * 60 * 1000;   // e no máximo 3 minutos: é um extra, não pode atrasar o resto
+  const lib = path.sep + 'Library' + path.sep;
+  const cands = [...bySize.entries()].map(([s, l]) => [s, l.filter(p => !p.includes(lib))]).filter(([, l]) => l.length > 1).sort((a, b) => b[0] * b[1].length - a[0] * a[1].length);
   for (const [size, list] of cands) {
-    if (hashedBytes > LIMIT) break;
+    if (hashedBytes > LIMIT || Date.now() > fim) break;
     const byPart = new Map();
     for (const p of list) { try { const k = hashFile(p, true); (byPart.get(k) || byPart.set(k, []).get(k)).push(p); } catch (e) { /* sem acesso */ } }
     for (const same of byPart.values()) {
@@ -119,14 +127,22 @@ function findDups() {
   return groups;
 }
 
-const roots = workerData.roots.map(r => {
+/*
+ * Por partes, para a interface mostrar logo alguma coisa:
+ *  - "parcial" depois de cada pasta de topo (as do utilizador primeiro; a Biblioteca e as Aplicações no fim);
+ *  - "arvore" com tudo menos os duplicados (o mapa e as sugestões já servem);
+ *  - "done" com os duplicados.
+ */
+const roots = [];
+for (const r of workerData.roots) {
   const t = walk(r.path, 1, null);
   t.nome = r.nome || t.nome;
-  return t;
-});
-const dups = findDups();
+  roots.push(t);
+  parentPort.postMessage({ type: 'parcial', roots, byKind, files, bytes });
+}
 bigFiles.sort((a, b) => b.size - a.size);
-parentPort.postMessage({
-  type: 'done',
-  result: { at: Date.now(), roots, byKind, bigFiles: bigFiles.slice(0, 500), oldDownloads, dups, caches, files, bytes }
-});
+const base = { at: Date.now(), roots, byKind, bigFiles: bigFiles.slice(0, 500), oldDownloads, caches, files, bytes };
+parentPort.postMessage({ type: 'arvore', result: Object.assign({ dups: [] }, base) });
+parentPort.postMessage({ type: 'progress', files, bytes, cur: 'A comparar cópias…' });
+const dups = findDups();
+parentPort.postMessage({ type: 'done', result: Object.assign({ dups }, base) });

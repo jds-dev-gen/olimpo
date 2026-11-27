@@ -297,7 +297,7 @@
       <aside aria-label="Arrumar">
         <div class="caixa" id="selecionado"></div>
         <div class="rotulo2" style="margin-top:4px">Sugestões para libertar espaço</div>
-        <div id="sugestoes" style="display:flex;flex-direction:column;gap:10px">${s.suggestions.length ? '' : `<div class="vazio">${s.roots ? 'Nada de óbvio para tirar. Bom sinal.' : 'Aparecem depois de ver o espaço.'}</div>`}</div>
+        <div id="sugestoes" style="display:flex;flex-direction:column;gap:10px">${s.suggestions.length ? '' : `<div class="vazio">${s.parcial ? 'Aparecem quando acabar de ver o espaço.' : s.roots ? 'Nada de óbvio para tirar. Bom sinal.' : 'Aparecem depois de ver o espaço.'}</div>`}</div>
       </aside>
     </div>`;
     O.$('[data-scan]', box).onclick = async () => { await O.api.call('space:scan'); F.espaco = null; espaco(); };
@@ -444,13 +444,20 @@
     O.$('[data-ok]', f).onclick = async () => { const its = total(); O.fecharFolha(); await libertar(g, its, s); };
   }
 
+  const aoEspaco = {};
+  const ondeVai = c => { if (!c) return ''; if (/^A /.test(c)) return ' — ' + c; const h = O.home || ''; const p = h && c.startsWith(h) ? '~' + c.slice(h.length) : c; const partes = p.split('/'); return ' — ' + (partes.length > 4 ? '…/' + partes.slice(-3).join('/') : p); };
   O.aoEspaco = ev => {
     if (ev.type === 'progress' && F.espaco) F.espaco.progress = ev.progress;
     if (O.vista !== 'ficheiros') return;
-    if (ev.type === 'done' || ev.type === 'error') { F.espaco = null; F.caminho = []; if (F.tab === 'espaco') espaco(); disco(); if (ev.type === 'error') O.toast('Não consegui ver o espaço: ' + ev.error); return; }
+    if (ev.type === 'parcial') {   // primeiro varrimento: o mapa enche-se aos poucos (no máximo de 1,5 em 1,5 s)
+      if (F.tab !== 'espaco' || F.caminho.length || aoEspaco.t) return;
+      aoEspaco.t = setTimeout(() => { aoEspaco.t = null; F.espaco = null; if (O.vista === 'ficheiros' && F.tab === 'espaco' && !F.caminho.length) espaco(); }, 1500);
+      return;
+    }
+    if (ev.type === 'done' || ev.type === 'error') { F.espaco = null; if (ev.type === 'error') F.caminho = []; if (F.tab === 'espaco') espaco(); disco(); if (ev.type === 'error') O.toast('Não consegui ver o espaço: ' + ev.error); return; }
     if (F.tab === 'espaco' && ev.type === 'progress') {
       const p = O.$('.espaco .progresso'); if (!p) { espaco(); return; }
-      const t = p.nextElementSibling; if (t) t.textContent = `${ev.progress.files.toLocaleString('pt-PT')} ficheiros · ${O.bytes(ev.progress.bytes)} — em segundo plano, podes continuar a usar o Olimpo.`;
+      const t = p.nextElementSibling; if (t) t.textContent = `${ev.progress.files.toLocaleString('pt-PT')} ficheiros · ${O.bytes(ev.progress.bytes)}${ondeVai(ev.progress.cur)}. Corre em segundo plano; podes continuar a usar o Olimpo.`;
     }
   };
   O.aoEntrada = () => {

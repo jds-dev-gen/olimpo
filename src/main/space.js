@@ -47,7 +47,9 @@ class Space {
       out.push({ path: p, nome: PT[n] || n });
     }
     if (isMac) out.push({ path: '/Applications', nome: 'Aplicações' });
-    return out;
+    // as pastas do utilizador primeiro (aparecem logo no mapa); a Biblioteca, enorme, por último
+    const peso = r => (r.path === path.join(HOME, 'Library') ? 2 : r.path === '/Applications' ? 1 : 0);
+    return out.sort((a, b) => peso(a) - peso(b));
   }
 
   scan() {
@@ -57,23 +59,32 @@ class Space {
       path.join(HOME, 'Movies', 'CacheClip'), path.join(HOME, 'Movies', 'DaVinci Resolve', 'CacheClip')
     ]);
     this.progress = { files: 0, bytes: 0, cur: '' };
+    this.parcial = null;
     this.emit({ type: 'progress', progress: this.progress });
     this.worker = new Worker(path.join(__dirname, 'scan-worker.js'), {
       workerData: { roots: this.roots(), home: HOME, downloads: path.join(HOME, 'Downloads'), davinci, kindExt: KIND_EXT }
     });
     this.worker.on('message', async m => {
       if (m.type === 'progress') { this.progress = m; this.emit({ type: 'progress', progress: m }); return; }
-      if (m.type === 'done') {
+      // a meio: sem resultado anterior, o mapa vai-se enchendo pasta a pasta
+      if (m.type === 'parcial') { this.parcial = { roots: m.roots, byKind: m.byKind }; if (!this.result) this.emit({ type: 'parcial' }); return; }
+      if (m.type === 'arvore' || m.type === 'done') {
         const r = m.result;
-        await this.lastUsed(r.bigFiles);
+        if (m.type === 'arvore') await this.lastUsed(r.bigFiles);
+        else if (this.result) { r.bigFiles = this.result.bigFiles; }   // as datas de uso já vieram com a árvore
         this.result = r;
-        this.progress = null;
+        this.parcial = null;
+        if (m.type === 'done') this.progress = null;
         try { await fsp.writeFile(this.cacheFile, JSON.stringify(r)); } catch (e) { console.error(e); }
         this.emit({ type: 'done' });
       }
     });
     this.worker.on('error', e => { console.error('varrimento', e); this.progress = null; this.emit({ type: 'error', error: String(e.message || e) }); });
-    this.worker.on('exit', () => { this.worker = null; });
+    this.worker.on('exit', code => {
+      this.worker = null;
+      // o varrimento parou sem acabar (ex.: falta de memória): não fica para sempre "A ver…"
+      if (this.progress) { this.progress = null; this.emit({ type: 'error', error: 'o varrimento parou a meio (código ' + code + ')' }); }
+    });
   }
 
   /* Mac: data da última abertura (Spotlight). Noutros sistemas, o último acesso do ficheiro. */
@@ -159,12 +170,14 @@ class Space {
   async state() {
     const disk = await this.disk();
     const r = this.result;
+    const p = !r && this.parcial;   // primeiro varrimento: o que já se viu
     return {
       disk,
       progress: this.progress,
       scannedAt: r ? r.at : null,
-      byKind: r ? r.byKind : null,
-      roots: r ? r.roots.map(x => this.trim(x, 0)) : null,
+      parcial: !!p,
+      byKind: r ? r.byKind : p ? p.byKind : null,
+      roots: r ? r.roots.map(x => this.trim(x, 0)) : p ? p.roots.map(x => this.trim(x, 0)) : null,
       suggestions: r ? await this.suggestions() : [],
       trashNote: await this.trashNote()
     };
@@ -178,9 +191,10 @@ class Space {
     return o;
   }
   node(p) {
-    if (!this.result) return null;
+    const res = this.result || this.parcial;
+    if (!res) return null;
     const find = n => { if (n.path === p && !n.resto) return n; for (const c of n.children || []) { if (p === c.path || p.startsWith(c.path + path.sep)) { const f = find(c); if (f) return f; } } return null; };
-    for (const r of this.result.roots) { const f = find(r); if (f) return this.trim(f, 0); }
+    for (const r of res.roots) { const f = find(r); if (f) return this.trim(f, 0); }
     return null;
   }
   biggestIn(p, limit = 30) {
