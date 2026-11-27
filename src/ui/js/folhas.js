@@ -194,6 +194,7 @@
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="optionUniverso" ${d.optionUniverso !== false ? 'checked' : ''}> Abrir o Universo com um toque no ⌥, ou mantendo ⌥ e mexendo o rato</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="cantoUniverso" ${d.cantoUniverso !== false ? 'checked' : ''}> Abrir o Universo ao encostar o rato ao canto inferior esquerdo</label>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="imagensContinuar" ${d.imagensContinuar !== false ? 'checked' : ''}> Mostrar no Continuar uma imagem do que está em cada app${O.plataforma === 'darwin' && O.gravacaoEcra !== 'granted' ? ' <span class="dica estado-mau">(para as apps do Mac, o macOS pede a autorização "Gravação do ecrã"; depois de a dar, reabre o Olimpo)</span>' : ''}</label>
+        <div class="linha" id="def-grav" style="gap:10px;align-items:center;margin:0 0 4px"><p class="desc" style="margin:0;flex:1">As imagens das apps do Mac precisam da autorização de Gravação do ecrã.</p></div>
         <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="barra" ${d.barra ? 'checked' : ''}> Mostrar também a barra flutuante em baixo (a antiga)</label>
         <label>Claude<span class="dica" style="font-size:13px;color:var(--t2)">${estadoClaude}</span>${aviso}</label>
         <div class="linha"><label style="flex:1">Modelo<span class="campo"><select name="modelo">${['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'].map(m => `<option ${m === d.modeloClaude ? 'selected' : ''}>${m}</option>`).join('')}</select></span></label>
@@ -217,6 +218,18 @@
       if (b) b.onclick = async () => { mostrarAcess(await O.api.call('sistema:acessibilidade', true)); O.toast('Ativa o Olimpo na lista de Acessibilidade. Se já lá estiver ativo, desliga e volta a ligar (depois de cada atualização o Mac pode pedir de novo).'); };
     };
     O.api.call('sistema:acessibilidade', false).then(mostrarAcess).catch(() => {});
+    // Gravação do ecrã: o mesmo, para as imagens do Continuar
+    const grav = O.$('#def-grav', f);
+    const mostrarGrav = r => {
+      if (!grav || !r || !r.mac) { if (grav && r && !r.mac) grav.remove(); return; }
+      grav.querySelectorAll('.estado-ok, .estado-mau, button').forEach(e => e.remove());
+      grav.insertAdjacentHTML('beforeend', r.ok
+        ? `<span class="estado-ok" style="white-space:nowrap">Autorizado</span>`
+        : `<span class="estado-mau" style="white-space:nowrap">Sem autorização</span><button type="button" class="btn peq" data-grav>Autorizar…</button>`);
+      const b = O.$('[data-grav]', grav);
+      if (b) b.onclick = async () => { mostrarGrav(await O.api.call('sistema:gravacao', true)); O.toast('Ativa o Olimpo em Gravação do ecrã. Se já estiver ativo, remove-o (−) e volta a acrescentá-lo; o Mac pede para reabrir o Olimpo.'); };
+    };
+    O.api.call('sistema:gravacao', false).then(mostrarGrav).catch(() => {});
     O.$('#df', f).onsubmit = async ev => {
       ev.preventDefault();
       const x = ev.target;

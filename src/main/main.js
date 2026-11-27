@@ -10,7 +10,7 @@
  * As páginas web correm em sandbox, sem acesso ao Node. A interface só fala com este processo
  * pela ponte em src/preload/ui.js.
  */
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, nativeImage, dialog, net, powerMonitor, clipboard, Menu, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, nativeImage, dialog, net, powerMonitor, clipboard, Menu, systemPreferences, desktopCapturer } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const P = require('./platform');
@@ -441,8 +441,10 @@ function setupIPC() {
     const janelas = precisaJanelas ? await imagens.janelas() : new Map();
     const vista = async key => {
       const v = web.views.get(key);
-      if (!v || v.webContents.isDestroyed()) return '';
-      try { const img = await v.webContents.capturePage(); return img.isEmpty() ? '' : 'data:image/jpeg;base64,' + img.resize({ width: 560 }).toJPEG(72).toString('base64'); } catch (e) { return ''; }
+      if (!v || v.webContents.isDestroyed()) return web.ultimaImagem(key);
+      // escondida, a vista não se desenha: fica a última imagem tirada enquanto esteve à vista
+      if (!v.getVisible()) return web.ultimaImagem(key);
+      try { const img = await v.webContents.capturePage(); return img.isEmpty() ? web.ultimaImagem(key) : 'data:image/jpeg;base64,' + img.resize({ width: 560 }).toJPEG(72).toString('base64'); } catch (e) { return web.ultimaImagem(key); }
     };
     for (const c of itens) {
       const a = c.alvo || {};
@@ -696,6 +698,17 @@ function setupIPC() {
   });
   handle('dock:state', () => dockState());
   handle('universo:oculto', () => { universo.oculto(); });
+  /* Gravação do ecrã (Mac): precisa dela para as imagens das apps no Continuar. */
+  handle('sistema:gravacao', async pedir => {
+    if (!P.isMac) return { ok: true, mac: false };
+    if (pedir) {
+      // pedir uma captura faz o Mac mostrar o pedido (e pôr o Olimpo na lista); depois abre-se a página certa
+      try { await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1, height: 1 } }); } catch (e) { /* ok */ }
+      if (imagens.estado() !== 'granted') shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+      imagens.cache.t = 0;
+    }
+    return { ok: imagens.estado() === 'granted', mac: true };
+  });
   /* Acessibilidade (Mac): precisa dela para ver os documentos abertos nas apps. */
   handle('sistema:acessibilidade', async pedir => {
     if (!P.isMac) return { ok: true, mac: false };

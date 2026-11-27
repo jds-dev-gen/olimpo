@@ -50,6 +50,8 @@ class Imagens {
           if (!f || porApp.has(dono) || f.thumbnail.isEmpty()) continue;
           porApp.set(dono, 'data:image/jpeg;base64,' + f.thumbnail.toJPEG(72).toString('base64'));
         }
+        // diagnóstico (uma vez): sem a Gravação do ecrã o Mac devolve as janelas sem imagem
+        if (P.isMac && !this.disse) { this.disse = true; this.log(`imagens das janelas: ${donos.size} janelas, ${porApp.size} com imagem, gravação do ecrã: ${this.estado()}`); }
         if (!P.isMac) for (const f of fontes) if (!f.thumbnail.isEmpty() && !porApp.has(f.name)) porApp.set(f.name, f.thumbnail.toDataURL());
       } catch (e) { this.log('imagens das janelas: ' + (e.message || e)); }
       this.cache = { t: Date.now(), porApp };

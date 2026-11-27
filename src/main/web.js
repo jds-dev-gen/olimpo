@@ -166,7 +166,22 @@ class Web {
    * Mostra as vistas pedidas nos retângulos indicados e esconde as outras.
    * layout: [{ key: 'tab' | 'app:<id>', rect: {x,y,width,height}, radius }]
    */
+  /*
+   * Última imagem de cada vista (para o Continuar): uma vista escondida não se desenha e o capturePage dela
+   * vem vazio, por isso guarda-se a imagem enquanto está à vista: 2 s e 8 s depois de aparecer e de 30 em 30 s.
+   */
+  capturar(key) {
+    const v = this.views.get(key);
+    if (!v || v.webContents.isDestroyed() || !v.getVisible()) return;
+    this.ultimas = this.ultimas || new Map();
+    v.webContents.capturePage().then(img => {
+      if (!img.isEmpty()) this.ultimas.set(key, 'data:image/jpeg;base64,' + img.resize({ width: 560 }).toJPEG(72).toString('base64'));
+    }).catch(() => {});
+  }
+  ultimaImagem(key) { return (this.ultimas && this.ultimas.get(key)) || ''; }
+
   layout(list) {
+    if (!this.capTimer) this.capTimer = setInterval(() => { for (const k of this.shown.keys()) this.capturar(k); }, 30000);
     const want = new Map();
     for (const it of list || []) {
       let key = it.key;
@@ -190,6 +205,7 @@ class Web {
       // abanão de 1 px: a página volta a medir a janela (vem do Zeus)
       const wc = view.webContents;
       setTimeout(() => { if (wc.isDestroyed() || this.shown.get(key) !== sig) return; view.setBounds({ ...r, width: Math.max(1, r.width - 1) }); view.setBounds(r); }, 60);
+      if (!this.shown.has(key)) [2000, 8000].forEach(ms => setTimeout(() => this.capturar(key), ms));   // acabou de aparecer: imagem para o Continuar
       this.shown.set(key, sig);
     }
   }
