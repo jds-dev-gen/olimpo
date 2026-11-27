@@ -9,7 +9,7 @@
   const api = window.olimpo;
   const roda = document.getElementById('roda');
   const ANG = [-90, -45, 0, 45, 90, 135, 180, 225];
-  const ORB_IN = 86, ORB_EXT = 150, ORB_FICH = 206, MORTO = 24;
+  const ORB_IN = 86, ORB_EXT = 150, ORB_FICH = 186, MORTO = 24;
   // documentos: entre as direções das apps (22,5°); se forem mais de 8, espalhados por igual
   const angF = (i, n) => (n <= 8 ? ANG[i] + 22.5 : -90 + 22.5 + i * 360 / n);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +34,7 @@
   function abrir(m) {
     clearTimeout(saida); saida = null;
     st.dados = m; st.modo = m.modo; st.aberto = true; st.alvo = null; st.moveu = false; st.verificado = false; st.teclado = false;
-    const w = window.innerWidth, h = window.innerHeight, r = (m.ficheiros || []).length ? 270 : 215;
+    const w = window.innerWidth, h = window.innerHeight, r = (m.ficheiros || []).length ? 250 : 215;
     st.ox = Math.min(w - r, Math.max(r, m.x)); st.oy = Math.min(h - r, Math.max(r, m.y));
     st.mx = m.x; st.my = m.y;
     roda.className = 'roda uni espera';
@@ -58,13 +58,14 @@
   function atualizar(m) {
     const antes = st.dados;
     const mesmos = antes && m.espaco === antes.espaco && m.planetas.length === antes.planetas.length && m.planetas.every((p, i) => p.id === antes.planetas[i].id);
-    const docsAntes = ((antes && antes.ficheiros) || []).map(f => f.path).join('\n');
+    const chave = l => (l || []).map(f => f.path + (f.thumb ? '+' : '')).join('\n');
+    const docsAntes = chave(antes && antes.ficheiros);
     Object.assign(st.dados, m);
     if (!mesmos) { roda.classList.add('troca'); desenhar(); return; }
-    if ((m.ficheiros || []).map(f => f.path).join('\n') !== docsAntes) {
+    if (chave(m.ficheiros) !== docsAntes) {
       const box = roda.querySelector('.ficheiros');
       roda.classList.toggle('com-ficheiros', !!(m.ficheiros || []).length);
-      if (box) box.innerHTML = ficheirosHTML(m.ficheiros || []);
+      if (box) { box.innerHTML = ficheirosHTML(m.ficheiros || []); box.classList.add('sem-entrada'); }
       const leg = roda.querySelector('.legenda'); if (leg) leg.style.top = ((m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40) + 'px';
       if (typeof st.alvo === 'string' && st.alvo[0] === 'f') st.alvo = null;
       apontar();
@@ -107,8 +108,9 @@
     return l.map((f, i) => {
       const rad = angF(i, l.length) * Math.PI / 180, x = Math.round(Math.cos(rad) * ORB_FICH), y = Math.round(Math.sin(rad) * ORB_FICH);
       const baixo = y > 40;
-      return `<div class="ficheiro" data-f="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--c:${f.cor};--i:${i}" title="${esc(f.nome)} · ${esc(f.app)}">
-        <span class="ext">${esc(f.ext)}</span><span class="nm ${baixo ? '' : 'cima'}">${esc(f.nome)}<small>${esc(f.app)}</small></span></div>`;
+      const prev = f.thumb && /^data:image\//.test(f.thumb);
+      return `<div class="ficheiro ${prev ? 'com-prev' : ''}" data-f="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--c:${f.cor};--i:${i}" title="${esc(f.nome)} · ${esc(f.app)}">
+        ${prev ? `<img class="prev" src="${esc(f.thumb)}" alt="" draggable="false">` : ''}<span class="ext">${esc(f.ext)}</span><span class="nm ${baixo ? '' : 'cima'}">${esc(f.nome)}<small>${esc(f.app === 'Olimpo' ? 'aberto no Olimpo' : f.app)}</small></span></div>`;
     }).join('');
   }
   function apontar() {

@@ -43,8 +43,10 @@ const CORES = ['#e26a5a', '#5ab0e2', '#e2a65a', '#b49cf0', '#5ad28c', '#f08cb4',
 const corDe = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CORES[h % CORES.length]; };
 
 class Universo {
-  constructor({ store, apps, running, zeusApp, escolher, log, preload }) {
-    Object.assign(this, { store, apps, running, zeusApp, escolher, log, preload });
+  constructor({ store, apps, running, zeusApp, escolher, log, preload, miniatura }) {
+    Object.assign(this, { store, apps, running, zeusApp, escolher, log, preload, miniatura });
+    this.miniaturas = new Map();   // documento -> data URL ('' = sem pré-visualização)
+    this.visorDoc = null;          // { path, espaco } aberto no visor do Olimpo
     this.win = null;
     this.aberto = false;
     this.historico = [];      // apps que estiveram à frente, a mais recente primeiro (para o toque rápido voltar à anterior)
@@ -90,6 +92,20 @@ class Universo {
     if (docs.length && !this.docsVistos) { this.docsVistos = true; this.log('documentos abertos: ' + docs.length + ' encontrados'); }
     return docs;
   }
+  /* Pré-visualizações (Quick Look) dos documentos que ainda não têm: fazem-se à parte e o Universo atualiza-se. */
+  prepararMiniaturas(lista) {
+    if (!this.miniatura) return;
+    const falta = lista.filter(f => !this.miniaturas.has(f.path) && !(this.aFazer || new Set()).has(f.path));
+    if (!falta.length) return;
+    this.aFazer = this.aFazer || new Set();
+    falta.forEach(f => this.aFazer.add(f.path));
+    (async () => {
+      for (const f of falta) { this.miniaturas.set(f.path, await this.miniatura(f.path).catch(() => '') || ''); this.aFazer.delete(f.path); }
+      if (this.miniaturas.size > 200) this.miniaturas.clear();
+      if (this.aberto && falta.some(f => this.miniaturas.get(f.path))) this.atualizar().catch(() => {});
+    })();
+  }
+
   /* De 90 em 90 s, para que cada documento fique no espaço onde foi aberto (e não onde se abriu o Universo). */
   vigiarDocs() {
     clearInterval(this.docsTimer);
@@ -157,10 +173,15 @@ class Universo {
     await Promise.all(planetas.map(async p => { if (p.caminho && !p.glifo) p.icone = await this.apps.icon(require('electron').app, p.caminho).catch(() => ''); }));
     const anterior = this.historico[1] || null;
     // órbita dos documentos abertos neste espaço (no máximo 10)
-    const ficheiros = this.docs.filter(d => this.docEspaco.get(d.path) === e.id).slice(0, 10).map(d => {
+    const lista = this.docs.filter(d => this.docEspaco.get(d.path) === e.id);
+    // o que está aberto no visor do Olimpo (fotos, vídeos, áudio, PDF…) vem primeiro
+    const v = this.visorDoc;
+    if (v && v.espaco === e.id && fs.existsSync(v.path)) { const j = lista.findIndex(d => d.path === v.path); if (j >= 0) lista.splice(j, 1); lista.unshift({ path: v.path, app: 'Olimpo' }); }
+    const ficheiros = lista.slice(0, 10).map(d => {
       const k = kindOf(d.path), ext = extOf(d.path);
-      return { id: 'ficheiro:' + d.path, path: d.path, nome: path.basename(d.path), ext: (ext || '?').slice(0, 4).toUpperCase(), cor: COR_TIPO[k] || COR_TIPO.outros, app: d.app };
+      return { id: 'ficheiro:' + d.path, path: d.path, nome: path.basename(d.path), ext: (ext || '?').slice(0, 4).toUpperCase(), cor: COR_TIPO[k] || COR_TIPO.outros, app: d.app, thumb: this.miniaturas.get(d.path) || '' };
     });
+    this.prepararMiniaturas(ficheiros);
     return { planetas, ficheiros, semAcesso: this.semAcesso, espaco: e.nome, cor: e.cor || 'oceano', espacos: S.espacos.length, anterior };
   }
 

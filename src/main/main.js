@@ -412,6 +412,16 @@ async function miniaturaMac(p, size) {
   try { return 'data:image/png;base64,' + fs.readFileSync(out).toString('base64'); } catch (e) { return ''; }
 }
 
+/* Miniatura de um ficheiro (data URL). Mac: Quick Look num processo à parte (qlmanage), para uma miniatura difícil nunca derrubar o Olimpo. */
+async function miniatura(p, size = 240) {
+  try {
+    if (P.isMac) return await miniaturaMac(P.expand(p), size);
+    if (!/\.(png|jpe?g|gif|webp|bmp)$/i.test(p)) return '';
+    const img = nativeImage.createFromPath(P.expand(p));
+    return img.isEmpty() ? '' : img.resize({ width: size }).toDataURL();
+  } catch (e) { return ''; }
+}
+
 function projectFolder(nome) {
   const base = P.expand(store.get().ficheiros.pastaProjetos || '~/Projetos');
   return path.join(base, nome.replace(/[/\\:]/g, '-').trim());
@@ -582,15 +592,9 @@ function setupIPC() {
     send('entrada', null);
     return { feitos: feitos.length, bytes: feitos.reduce((t, i) => t + (i.size || 0), 0), erros, nota: await space.trashNote() };
   });
-  handle('files:thumb', async (p, size = 240) => {
-    try {
-      // Mac: Quick Look num processo à parte (qlmanage), para uma miniatura difícil nunca derrubar o Olimpo
-      if (P.isMac) return await miniaturaMac(P.expand(p), size);
-      if (!/\.(png|jpe?g|gif|webp|bmp)$/i.test(p)) return '';
-      const img = nativeImage.createFromPath(P.expand(p));
-      return img.isEmpty() ? '' : img.resize({ width: size }).toDataURL();
-    } catch (e) { return ''; }
-  });
+  handle('files:thumb', (p, size = 240) => miniatura(p, size));
+  // o documento que está aberto no visor do Olimpo (aparece no Universo, na órbita dos documentos)
+  handle('visor:atual', p => { universo.visorDoc = p ? { path: P.expand(p), espaco: store.get().espacoAtual } : null; });
   ipcMain.on('files:drag', (e, p) => {
     if (!fromUs(e)) return;
     let icon;
@@ -718,7 +722,9 @@ function setupIPC() {
     if (id === 'olimpo') { showMain({ casa: true }); return; }
     // documento aberto: volta à janela dele, na app onde está aberto
     if (id.startsWith('ficheiro:')) {
-      const p = id.slice(9), d = universo.docs.find(x => x.path === p);
+      const p = id.slice(9);
+      if (universo.visorDoc && universo.visorDoc.path === p) { showMain({ ver: p }); return; }   // aberto no visor do Olimpo
+      const d = universo.docs.find(x => x.path === p);
       try { if (d && P.isMac) await P.run('/usr/bin/open', ['-a', d.app, p]); else await shell.openPath(p); } catch (e) { await shell.openPath(p); }
       return;
     }
@@ -779,6 +785,7 @@ app.whenReady().then(() => {
     log
   });
   universo = new Universo({
+    miniatura: p => miniatura(p, 96),
     store, apps, zeusApp, log,
     running: () => running,
     preload: path.join(__dirname, '..', 'preload', 'ui.js')

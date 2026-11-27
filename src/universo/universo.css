@@ -53,7 +53,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .legenda b { color: var(--acento); font-weight: 600; }
 .legenda .aviso-doc { color: #ffd9a8; }
 /* documentos abertos: terceira órbita, mais discreta */
-.roda.com-ficheiros .ceu { left: -262px; top: -262px; width: 524px; height: 524px; }
+.roda.com-ficheiros .ceu { left: -238px; top: -238px; width: 476px; height: 476px; }
 .orbita.fich { display: none; border: 1px dotted rgba(255,255,255,.1); animation: gira 200s linear infinite, orbAbre .7s .12s var(--suave) both; }
 .roda.com-ficheiros .orbita.fich { display: block; }
 @keyframes asteroide { from { translate: calc(var(--x) * -.35) calc(var(--y) * -.35); scale: .3; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
@@ -69,7 +69,14 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .ficheiro.alvo { transform: scale(1.45); box-shadow: inset -3px -4px 8px rgba(0,0,0,.3), 0 0 0 2px #fff, 0 0 18px 4px var(--c); z-index: 3; }
 .ficheiro.alvo .nm { opacity: 1; }
 .ficheiro.escolhido { transform: scale(1.7); }
-.roda.troca .ficheiro { animation: surge .26s ease both; }
+.roda.troca .ficheiro, .ficheiros.sem-entrada .ficheiro { animation: surge .26s ease both; }
+/* com pré-visualização: um pequeno cartão com a imagem do documento e a extensão num canto */
+.ficheiro.com-prev { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 10px; rotate: 0deg; background: #0b0e16; overflow: visible;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, #fff), 0 4px 12px rgba(0,0,0,.5); }
+.ficheiro.com-prev .prev { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.ficheiro.com-prev .ext { position: absolute; right: -6px; bottom: -6px; rotate: 0deg; padding: 1px 4px; border-radius: 5px; background: var(--c); font-size: 7px; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.ficheiro.com-prev .nm { rotate: 0deg; }
+.ficheiro.com-prev.alvo { transform: scale(1.6); box-shadow: 0 0 0 2px #fff, 0 0 18px 4px var(--c); }
 
 /* troca de espaço com o Universo aberto: só um desvanecer rápido, sem os planetas voltarem a nascer */
 .roda.troca .orbita { animation: gira 60s linear infinite; }

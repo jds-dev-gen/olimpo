@@ -88,6 +88,8 @@
       else { if (O.vista !== 'casa') O.irPara('casa'); O.casa.focar(); }
     }
     if (c.abrir) O.abrirAlvo({ app: c.abrir });
+    // do Universo: voltar ao documento aberto no visor
+    if (c.ver) { const f = O.visor.aberto && O.visor.lista[O.visor.i]; if (!f || f.path !== c.ver) O.visor.abrirCaminho(c.ver); }
     if (c.projeto) O.abrirProjeto(c.projeto);
     if (c.pasta) O.abrirFicheiros({ pasta: c.pasta });
     if (c.acao) O.acao(c.acao);

@@ -38,6 +38,7 @@
   V.fechar = () => {
     if (!V.aberto) return;
     V.aberto = false;
+    O.api.call('visor:atual', null).catch(() => {});
     const el = O.$('#visor');
     if (el) { O.$$('video, audio', el).forEach(m => { try { m.pause(); } catch (e) { /* ok */ } }); el.hidden = true; el.innerHTML = ''; }
     O.web.sync();
@@ -50,6 +51,7 @@
 
   function desenhar() {
     const el = O.$('#visor'); const f = V.lista[V.i]; if (!el || !f) return;
+    O.api.call('visor:atual', f.path).catch(() => {});
     const m = modo(f);
     const n = V.lista.length;
     let palco = '';
