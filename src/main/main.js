@@ -373,6 +373,27 @@ async function paraLixo(p) {
   if (fs.existsSync(p)) throw new Error('o sistema não o mandou para o Lixo');
 }
 
+/* Miniaturas no Mac: qlmanage (Quick Look) num processo à parte, guardadas em disco. */
+async function miniaturaMac(p, size) {
+  const dir = path.join(store.dir, 'miniaturas');
+  fs.mkdirSync(dir, { recursive: true });
+  let st;
+  try { st = fs.statSync(p); } catch (e) { return ''; }
+  const key = apps.slug(p).slice(-80) + '-' + Math.round(st.mtimeMs) + '-' + size;
+  const out = path.join(dir, key + '.png');
+  if (!fs.existsSync(out)) {
+    const tmp = path.join(dir, 'tmp-' + process.pid + '-' + Date.now());
+    fs.mkdirSync(tmp, { recursive: true });
+    try {
+      await P.run('/usr/bin/qlmanage', ['-t', '-s', String(size), '-o', tmp, p], { timeout: 10000 });
+      const f = fs.readdirSync(tmp).find(n => n.endsWith('.png'));
+      if (f) fs.renameSync(path.join(tmp, f), out);
+    } catch (e) { /* sem miniatura */ }
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* ok */ }
+  }
+  try { return 'data:image/png;base64,' + fs.readFileSync(out).toString('base64'); } catch (e) { return ''; }
+}
+
 function projectFolder(nome) {
   const base = P.expand(store.get().ficheiros.pastaProjetos || '~/Projetos');
   return path.join(base, nome.replace(/[/\\:]/g, '-').trim());
@@ -483,7 +504,9 @@ function setupIPC() {
   });
   handle('files:thumb', async (p, size = 240) => {
     try {
-      if (P.isMac || process.platform === 'win32') { const img = await nativeImage.createThumbnailFromPath(P.expand(p), { width: size, height: size }); return img.isEmpty() ? '' : img.toDataURL(); }
+      // Mac: Quick Look num processo à parte (qlmanage), para uma miniatura difícil nunca derrubar o Olimpo
+      if (P.isMac) return await miniaturaMac(P.expand(p), size);
+      if (!/\.(png|jpe?g|gif|webp|bmp)$/i.test(p)) return '';
       const img = nativeImage.createFromPath(P.expand(p));
       return img.isEmpty() ? '' : img.resize({ width: size }).toDataURL();
     } catch (e) { return ''; }
@@ -598,6 +621,7 @@ function setupIPC() {
 app.whenReady().then(() => {
   store = new Store(process.env.OLIMPO_DATA || undefined);
   logFile = path.join(store.dir, 'olimpo.log');
+  apps.setIconDir(path.join(store.dir, 'icones'));
   log('Olimpo ' + app.getVersion() + ' a arrancar (' + process.platform + ' ' + process.arch + ', Electron ' + process.versions.electron + ')');
   app.on('render-process-gone', (e, wc, d) => log('render-process-gone: ' + d.reason + ' ' + (wc && wc.getURL())));
   app.on('child-process-gone', (e, d) => log('child-process-gone: ' + d.type + ' ' + d.reason + ' ' + (d.name || '')));

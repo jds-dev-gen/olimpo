@@ -70,18 +70,55 @@ function installed(force = false) {
   return cache;
 }
 
-/* Ícone da app como dataURL (o Electron lê o ícone do pacote .app no Mac). */
+/*
+ * Ícone da app como dataURL.
+ * No Mac NÃO se usa app.getFileIcon: com algumas apps faz cair o Olimpo inteiro (falha nativa do
+ * Electron ao ler o ícone em segundo plano). Lê-se o .icns do pacote e converte-se para PNG com o
+ * `sips` do macOS, num processo à parte; o resultado fica guardado em disco. Sem .icns: fica a letra.
+ */
 const iconCache = new Map();
-async function icon(electronApp, caminho, size = 'large') {
-  const k = caminho + '|' + size;
-  if (iconCache.has(k)) return iconCache.get(k);
-  let url = '';
-  try {
-    const img = await electronApp.getFileIcon(caminho, { size });
-    if (!img.isEmpty()) url = img.toDataURL();
-  } catch (e) { /* sem ícone */ }
-  iconCache.set(k, url);
-  return url;
+let iconDir = null;
+function setIconDir(d) { iconDir = d; try { fs.mkdirSync(d, { recursive: true }); } catch (e) { /* ok */ } }
+function plistValue(txt, key) {
+  const m = new RegExp('<key>' + key + '</key>\\s*<string>([^<]*)</string>').exec(txt);
+  return m ? m[1] : '';
+}
+async function icnsOf(appPath) {
+  const res = path.join(appPath, 'Contents', 'Resources');
+  let plist = '';
+  try { plist = fs.readFileSync(path.join(appPath, 'Contents', 'Info.plist'), 'utf8'); } catch (e) { /* binário? */ }
+  if (plist && !plist.trim().startsWith('<?xml') && !plist.includes('<plist')) plist = '';
+  if (!plist) {
+    try { plist = await run('/usr/bin/plutil', ['-convert', 'xml1', '-o', '-', path.join(appPath, 'Contents', 'Info.plist')], { timeout: 4000 }); } catch (e) { plist = ''; }
+  }
+  const cands = [];
+  for (const k of ['CFBundleIconFile', 'CFBundleIconName']) {
+    let v = plistValue(plist, k);
+    if (v) { if (!v.endsWith('.icns')) v += '.icns'; cands.push(path.join(res, v)); }
+  }
+  cands.push(path.join(res, 'AppIcon.icns'), path.join(res, 'app.icns'), path.join(res, 'electron.icns'));
+  return cands.find(c => { try { return fs.statSync(c).isFile(); } catch (e) { return false; } }) || null;
+}
+async function icon(electronApp, caminho) {
+  if (!caminho) return '';
+  if (iconCache.has(caminho)) return iconCache.get(caminho);
+  const p = (async () => {
+    try {
+      if (!isMac) {
+        const img = await electronApp.getFileIcon(caminho, { size: 'large' });
+        return img.isEmpty() ? '' : img.toDataURL();
+      }
+      const icns = await icnsOf(caminho);
+      if (!icns || !iconDir) return '';
+      const st = fs.statSync(icns);
+      const out = path.join(iconDir, slug(caminho) + '-' + Math.round(st.mtimeMs) + '.png');
+      if (!fs.existsSync(out)) await run('/usr/bin/sips', ['-s', 'format', 'png', '-Z', '128', icns, '--out', out], { timeout: 8000 });
+      const buf = fs.readFileSync(out);
+      return 'data:image/png;base64,' + buf.toString('base64');
+    } catch (e) { return ''; }
+  })();
+  iconCache.set(caminho, p);
+  return p;
 }
 
 async function open(app, shell) {
@@ -122,4 +159,4 @@ async function activate(app) {
   return open(app, require('electron').shell);
 }
 
-module.exports = { installed, icon, open, running, activate, slug };
+module.exports = { installed, icon, setIconDir, open, running, activate, slug };
