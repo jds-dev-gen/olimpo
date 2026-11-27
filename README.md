@@ -1,15 +1,14 @@
 # Olimpo
 
-Interface pessoal que substitui a secretária do Mac: abre quando o Mac liga, ocupa o ecrã inteiro e passa a ser o sítio onde tudo acontece — apps, projetos, ficheiros e Claude. É uma app Electron nova, separada do Zeus, feita a partir da base dele (sessões web, início de sessão da Google, empacotamento e assinatura). Está escrita para correr também em Linux, a fase seguinte do Olimpo.
+Interface pessoal que substitui a secretária do Mac: abre quando o Mac liga, ocupa o ecrã inteiro e passa a ser o sítio onde tudo acontece — apps, projetos, ficheiros e Claude. É uma app Electron nova, separada do [Zeus](https://github.com/jds-dev-gen/zeus), feita a partir da base dele (sessões web, início de sessão da Google, empacotamento e assinatura). Está escrita para correr também em Linux, a fase seguinte do Olimpo.
 
 ## Instalar
 
-**Versão pronta:** em *Releases*, as versões `olimpo-v…` trazem `Olimpo-<versão>-mac-arm64.zip` (Apple Silicon) e `…-mac-x64.zip` (Intel). Abre o zip e arrasta o Olimpo para as Aplicações. Como a assinatura é ad-hoc (sem certificado da Apple), da primeira vez: clique direito › Abrir.
+**Versão pronta:** em *Releases*, cada versão traz `Olimpo-<versão>-mac-arm64.zip` (Apple Silicon) e `…-mac-x64.zip` (Intel). Abre o zip e arrasta o Olimpo para as Aplicações. Como a assinatura é ad-hoc (sem certificado da Apple), da primeira vez: clique direito › Abrir.
 
 **A partir do código:**
 
 ```bash
-cd olimpo
 npm install
 npm start
 ```
@@ -73,4 +72,4 @@ src/dock/      barra flutuante
 - `node package-mac.js all` — empacota para Mac em `out/` (o executável do Claude Code incluído no SDK fica de fora; usa-se o do Mac).
 - `OLIMPO_DATA=<pasta>` muda a pasta dos dados (útil para testar sem mexer nos teus).
 
-Ao chegar ao ramo `main` com a versão de `olimpo/package.json` mudada, o GitHub Actions (`.github/workflows/olimpo.yml`) testa, compila para os dois Macs e publica `olimpo-v<versão>` em Releases, sem mexer na "última versão" do Zeus.
+Ao chegar ao ramo `main` com a versão de `package.json` mudada, o GitHub Actions (`.github/workflows/release.yml`) testa, compila para os dois Macs e publica `v<versão>` em Releases.
