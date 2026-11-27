@@ -21,7 +21,7 @@
     const root = O.$('#ficheiros');
     root.innerHTML = `<section class="fich" aria-label="Ficheiros">
       <header>
-        <div style="display:flex;align-items:center;gap:12px;width:300px">${O.ic.pasta({ s: 24, c: 'var(--acento)' })}<h1>Ficheiros</h1></div>
+        <div style="display:flex;align-items:center;gap:12px;width:300px">${O.botaoVoltar()}${O.ic.pasta({ s: 24, c: 'var(--acento)' })}<h1>Ficheiros</h1></div>
         <div class="segm" role="tablist" aria-label="Vista">
           <button role="tab" aria-selected="${F.tab === 'explorador'}" data-tab="explorador" style="padding:10px 22px">Explorador</button>
           <button role="tab" aria-selected="${F.tab === 'encontrar'}" data-tab="encontrar" style="padding:10px 22px">Encontrar</button>

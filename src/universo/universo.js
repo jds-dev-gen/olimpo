@@ -1,0 +1,122 @@
+'use strict';
+/*
+ * Universo do Olimpo (janela transparente por cima de tudo).
+ *  - modo "manter" (⌥Tab): empurra o rato na direção do planeta e larga ⌥ (ou clica). Um toque sem mexer volta à app anterior.
+ *  - modo "clique" (canto do ecrã): clica no planeta. Esc ou clicar fora fecha.
+ *  - roda do rato: muda de espaço.
+ */
+(() => {
+  const api = window.olimpo;
+  const roda = document.getElementById('roda');
+  const ANG = [-90, -45, 0, 45, 90, 135, 180, 225];
+  const ORB_IN = 86, ORB_EXT = 150, MORTO = 24;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const GLIFO = {
+    zeus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+    apolo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    pasta: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+  };
+  const SOL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="stroke:#04060a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5M5 9v9M9 9v9M15 9v9M19 9v9M3 21h18M3 18h18"/></svg>';
+  const ESTRELAS = (() => {
+    let seed = 11; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const out = [];
+    for (let i = 0; i < 100; i++) { const a = r() * Math.PI * 2, d = 42 + r() * 164; out.push(`${210 + Math.cos(a) * d}px ${210 + Math.sin(a) * d}px 0 ${r() < .15 ? 1 : 0}px rgba(255,255,255,${(.25 + r() * .6).toFixed(2)})`); }
+    return out.join(',');
+  })();
+
+  const st = { aberto: false, modo: null, ox: 0, oy: 0, mx: 0, my: 0, alvo: null, moveu: false, dados: null, verificado: false };
+
+  function abrir(m) {
+    st.dados = m; st.modo = m.modo; st.aberto = true; st.alvo = null; st.moveu = false; st.verificado = false;
+    const w = window.innerWidth, h = window.innerHeight, r = 215;
+    st.ox = Math.min(w - r, Math.max(r, m.x)); st.oy = Math.min(h - r, Math.max(r, m.y));
+    st.mx = m.x; st.my = m.y;
+    desenhar();
+    roda.hidden = false;
+  }
+  function desenhar() {
+    const m = st.dados;
+    if (window.O && O.aplicarCor) O.aplicarCor(m.cor);
+    roda.style.left = st.ox + 'px'; roda.style.top = st.oy + 'px';
+    let html = `<div class="ceu"><div class="estrelas" style="box-shadow:${ESTRELAS}"></div></div>
+      <div class="orbita" style="left:${-ORB_IN}px;top:${-ORB_IN}px;width:${ORB_IN * 2}px;height:${ORB_IN * 2}px"></div>
+      <div class="orbita ext" style="left:${-ORB_EXT}px;top:${-ORB_EXT}px;width:${ORB_EXT * 2}px;height:${ORB_EXT * 2}px"></div>
+      <div class="cometa" id="cometa"></div>`;
+    m.planetas.forEach((p, i) => {
+      const interior = i < 3, r = interior ? ORB_IN : ORB_EXT, d = interior ? 48 : 42;
+      const rad = ANG[i] * Math.PI / 180, x = Math.round(Math.cos(rad) * r), y = Math.round(Math.sin(rad) * r);
+      const cara = p.glifo ? GLIFO[p.glifo] : p.icone ? `<img src="${p.icone}" alt="">` : esc(p.mark);
+      html += `<div class="planeta ${i === 0 ? 'anel' : ''} ${p.frente ? 'frente' : ''}" data-i="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--d:${d}px;--c:${p.cor};animation-delay:${30 + i * 22}ms">
+        <span class="ic">${cara}</span>${p.aberta ? '<span class="lua" title="Aberta"></span>' : ''}<span class="nm">${esc(p.nome)}</span></div>`;
+    });
+    html += `<div class="sol" data-sol>${SOL}OLIMPO</div>`;
+    const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : 'clica na app · Esc fecha';
+    html += `<div class="legenda" style="top:${ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}</div>`;
+    roda.innerHTML = html;
+    apontar();
+  }
+  function apontar() {
+    if (!st.aberto) return;
+    const dx = st.mx - st.ox, dy = st.my - st.oy, d = Math.hypot(dx, dy);
+    if (d > 8) st.moveu = true;
+    const n = st.dados.planetas.length;
+    let alvo = null;
+    if (d < MORTO) alvo = st.moveu || st.modo === 'clique' ? 'sol' : null;
+    else if (d > 280 && st.modo === 'clique') alvo = null;     // longe do sistema: clicar fora fecha
+    else {
+      // o planeta cuja direção está mais perto da do rato
+      const a = Math.atan2(dy, dx) * 180 / Math.PI;
+      let best = -1, bestDiff = 999;
+      for (let i = 0; i < n; i++) { let diff = Math.abs(((a - ANG[i]) % 360 + 540) % 360 - 180); if (diff < bestDiff) { bestDiff = diff; best = i; } }
+      alvo = best >= 0 && bestDiff <= 30 ? best : (d < 60 ? 'sol' : null);
+    }
+    st.alvo = alvo;
+    roda.querySelectorAll('.planeta').forEach(el => el.classList.toggle('alvo', +el.dataset.i === alvo));
+    const sol = roda.querySelector('[data-sol]'); if (sol) sol.classList.toggle('alvo', alvo === 'sol');
+    const c = document.getElementById('cometa');
+    if (c) {
+      if (typeof alvo === 'number') { const r = (alvo < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[alvo] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; }
+      else c.style.width = '0px';
+    }
+  }
+  function escolher() {
+    if (!st.aberto) return;
+    let id = null;
+    if (typeof st.alvo === 'number') id = st.dados.planetas[st.alvo].id;
+    else if (st.alvo === 'sol') id = 'olimpo';
+    else if (!st.moveu && st.modo === 'manter') id = 'anterior';    // toque rápido: volta à app anterior
+    st.aberto = false;
+    roda.hidden = true;
+    api.call('universo:escolher', id);
+  }
+  function fechar() { st.aberto = false; roda.hidden = true; api.call('universo:escolher', null); }
+
+  api.on('universo', m => {
+    if (m.tipo === 'abrir') abrir(m);
+    else if (m.tipo === 'dados' && st.aberto) { Object.assign(st.dados, m); desenhar(); }
+    else if (m.tipo === 'fechar') { st.aberto = false; roda.hidden = true; }
+  });
+
+  window.addEventListener('mousemove', ev => {
+    st.mx = ev.clientX; st.my = ev.clientY;
+    apontar();
+  });
+  window.addEventListener('keyup', ev => { if (ev.key === 'Alt' && st.aberto && st.modo === 'manter') escolher(); });
+  window.addEventListener('keydown', ev => {
+    if (!st.aberto) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); fechar(); }
+    else if (ev.key === 'Enter') { ev.preventDefault(); escolher(); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); }   // ⌥Tab outra vez com a roda aberta não faz nada
+  });
+  window.addEventListener('mousedown', ev => {
+    if (!st.aberto) return;
+    st.mx = ev.clientX; st.my = ev.clientY; apontar();
+    if (st.alvo == null) fechar(); else escolher();
+  });
+  window.addEventListener('wheel', ev => {
+    if (!st.aberto || st.dados.espacos < 2) return;
+    ev.preventDefault();
+    api.call('universo:espaco', ev.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+  window.addEventListener('blur', () => { if (st.aberto) { st.aberto = false; roda.hidden = true; } });
+})();

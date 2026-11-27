@@ -23,6 +23,7 @@ const { Space } = require('./space');
 const { Claude } = require('./claude');
 const { Web } = require('./web');
 const { Updater } = require('./updater');
+const { Universo } = require('./universo');
 const PKG = require('../../package.json');
 
 app.setName('Olimpo');
@@ -38,6 +39,7 @@ let mainFocused = false;
 let stopWatch = null;
 let summonedByShortcut = false;
 let updater = null;
+let universo = null;
 
 /* Registo de erros (olimpo.log na pasta de dados), para se perceber o que correu mal. */
 let logFile = null;
@@ -152,6 +154,7 @@ function updateDock() {
 
 function send(ch, data) { if (ui && !ui.isDestroyed()) ui.send(ch, data); }
 function sendDock(ch, data) { if (dock && !dock.isDestroyed()) dock.webContents.send(ch, data); }
+function sendUniverso() { if (universo) universo.atualizar().catch(() => {}); }
 function sendAll(ch, data) { send(ch, data); sendDock(ch, data); }
 
 function showMain(cmd) {
@@ -171,7 +174,7 @@ async function refreshRunning() {
   running = await apps.running();
   sendDock('dock', dockState());
   clearTimeout(runningTimer);
-  if (dock && dock.isVisible()) runningTimer = setTimeout(refreshRunning, 4000);
+  if (dock && !dock.isDestroyed() && dock.isVisible()) runningTimer = setTimeout(refreshRunning, 4000);
 }
 function dockState() {
   const S = store.get();
@@ -319,6 +322,7 @@ function registerShortcut() {
       showMain({ barra: true });
     });
     if (!ok) console.warn('Atalho ocupado:', acc);
+    if (universo) universo.registar(store.get().definicoes.atalhoUniverso || 'Alt+Tab');
     return ok;
   } catch (e) { console.warn('Atalho inválido:', acc); return false; }
 }
@@ -344,7 +348,7 @@ async function meteo() {
 /* ------------------------------------------------------------------ */
 function fromUs(e) {
   const u = e.senderFrame && e.senderFrame.url || '';
-  return u.startsWith('file://') && (u.includes('/src/ui/') || u.includes('/src/dock/'));
+  return u.startsWith('file://') && (u.includes('/src/ui/') || u.includes('/src/dock/') || u.includes('/src/universo/'));
 }
 function handle(ch, fn) {
   ipcMain.handle(ch, async (e, ...args) => {
@@ -362,6 +366,7 @@ function uiState() {
     versao: app.getVersion(),
     painel: panel,
     claude: claude.status(),
+    barra: !!store.get().definicoes.barra,
     zeus: zeusInfo(),
     atualizacao: updater ? updater.status : null
   };
@@ -587,7 +592,9 @@ function setupIPC() {
     });
     const d = store.get().definicoes;
     if (d.arranque !== before.arranque) setLoginItem(d.arranque);
-    if (d.atalho !== before.atalho) registerShortcut();
+    if (d.atalho !== before.atalho || d.atalhoUniverso !== before.atalhoUniverso) registerShortcut();
+    if (d.cantoUniverso !== before.cantoUniverso && universo) universo.canto(d.cantoUniverso !== false);
+    if (d.barra !== before.barra) { if (d.barra && !dock) { createDock(); updateDock(); } else if (!d.barra && dock) { dock.destroy(); dock = null; } }
     if (patch.ficheiros) { if (stopWatch) stopWatch(); stopWatch = files.watchEntrada(store.get().ficheiros, () => send('entrada', null)); }
     return true;
   });
@@ -623,6 +630,26 @@ function setupIPC() {
     showMain({ abrir: id });
   });
   handle('dock:state', () => dockState());
+  handle('universo:escolher', async id => {
+    universo.fechar();
+    if (!id) return;
+    if (id === 'olimpo') { showMain({ casa: true }); return; }
+    if (id === 'anterior') {
+      const nome = universo.historico[1] || universo.historico[0];
+      if (!nome || nome === 'Olimpo') { showMain({ casa: true }); return; }
+      const inst = apps.installed().find(a => a.nome === nome);
+      if (inst) await apps.open(inst, shell); else showMain({ casa: true });
+      return;
+    }
+    const r = await openTarget({ app: id });
+    log('universo → ' + id + ' (' + r + ')');
+  });
+  handle('universo:espaco', dir => {
+    const S = store.get();
+    const i = S.espacos.findIndex(e => e.id === S.espacoAtual);
+    setEspaco(S.espacos[(i + dir + S.espacos.length) % S.espacos.length].id);
+    sendUniverso();
+  });
   handle('dock:casa', () => showMain({ casa: true }));
   handle('dock:barra', () => showMain({ barra: true }));
   handle('dock:espaco', id => { setEspaco(id); });
@@ -656,7 +683,14 @@ app.whenReady().then(() => {
   });
   setupIPC();
   store.onChange(() => send('state', uiState()));
-  if (!TEST) createDock();
+  if (!TEST && store.get().definicoes.barra) createDock();
+  universo = new Universo({
+    store, apps, zeusApp, log,
+    running: () => running,
+    preload: path.join(__dirname, '..', 'preload', 'ui.js')
+  });
+  universo.aposAbrir = () => { if (P.isMac) refreshRunning().then(() => universo.atualizar()).catch(() => {}); };
+  if (!TEST) { universo.criar(); universo.canto(store.get().definicoes.cantoUniverso !== false); }
   updater = new Updater({
     getRepo: () => (PKG.olimpo && PKG.olimpo.updateRepo) || '',
     isEnabled: () => store.get().definicoes.autoUpdate !== false,
@@ -677,7 +711,7 @@ app.whenReady().then(() => {
   app.on('did-become-active', () => updateDock());
   app.on('did-resign-active', () => { mainFocused = false; updateDock(); });
   powerMonitor.on('resume', () => { if (win) win.setBounds(displayRect()); });
-  if (DEV && process.env.OLIMPO_SHOTS) require('./dev-shots')(() => win, process.env.OLIMPO_SHOTS);
+  if (DEV && process.env.OLIMPO_SHOTS) { global.__olimpo = { universo }; require('./dev-shots')(() => win, process.env.OLIMPO_SHOTS); }
 });
 
 app.on('second-instance', () => showMain({ casa: true }));

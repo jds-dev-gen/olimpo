@@ -21,6 +21,18 @@ module.exports = async function shots(getWin, file) {
       const d = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/dock/'));
       if (d) { const img = await d.webContents.capturePage(); fs.writeFileSync(path.join(out, s.dock + '.png'), img.toPNG()); console.log('[dock]', JSON.stringify(d.getBounds()), d.isVisible()); }
     }
+    if (s.universo) {
+      const u = global.__olimpo.universo;
+      if (s.universo.abrir) await u.abrir(s.universo.abrir, { x: 700, y: 450 });
+      await wait(700);
+      const w = u.win;
+      if (s.universo.mover) for (const [x, y] of s.universo.mover) { w.webContents.sendInputEvent({ type: 'mouseMove', x, y, modifiers: s.universo.alt ? ['alt'] : [] }); await wait(60); }
+      await wait(300);
+      if (s.universo.foto) { const img = await w.webContents.capturePage(); fs.writeFileSync(path.join(out, s.universo.foto + '.png'), img.toPNG()); }
+      if (s.universo.largar) { w.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Alt' }); await wait(500); }
+      if (s.universo.clicar) { const [x, y] = s.universo.clicar; w.webContents.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 }); w.webContents.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); await wait(600); }
+    }
+    if (s.ujs) { try { console.log('[ujs]', JSON.stringify(await global.__olimpo.universo.win.webContents.executeJavaScript(s.ujs, true))); } catch (e) { console.log('[ujs erro]', e.message); } }
     if (s.shot) await new Promise(r => execFile('import', ['-window', 'root', path.join(out, s.shot + '.png')], () => r()));
   }
   require('electron').app.exit(0);

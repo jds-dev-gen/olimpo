@@ -96,6 +96,7 @@
     const zapps = zcolApps();
     return `<section class="painel" aria-label="Zeus">
       <nav class="zcol" aria-label="Apps do Zeus">
+        ${O.botaoVoltar()}
         <span class="zlogo" aria-hidden="true">${O.ic.zeus({ s: 22, c: '#04060a', w: 1.8 })}</span>
         <span class="zsep" aria-hidden="true"></span>
         <button class="zapp ol-h" data-z="apolo" aria-pressed="${!!p.split}" aria-label="${p.split ? 'Fechar o Apolo ao lado' : 'Abrir o Apolo ao lado'}" title="Apolo ao lado">A</button>
@@ -165,7 +166,7 @@
   function apoloLadoHTML() {
     const url = apoloURL();
     return `<section class="painel lado" aria-label="Apolo">
-      <div class="cab-painel"><span class="marca" aria-hidden="true">A</span><span class="t">Apolo</span>
+      <div class="cab-painel">${O.botaoVoltar()}<span class="marca" aria-hidden="true">A</span><span class="t">Apolo</span>
         <span class="acoes"><button class="ico-btn" data-z="apolo" aria-label="Fechar Apolo">${O.ic.x({ s: 12 })}</button></span></div>
       <div class="pagina" style="flex:1" ${url ? 'data-view="app:apolo"' : ''}>${url ? '' : semApolo()}</div>
     </section>`;
@@ -178,7 +179,7 @@
   function webHTML(id, nome, url, mark) {
     const info = (O.webState && O.webState.apps && O.webState.apps[id]) || {};
     return `<section class="painel" aria-label="${esc(nome)}" style="flex-direction:column">
-      <div class="cab-painel"><span class="marca" aria-hidden="true">${esc(mark)}</span><span class="t">${esc(nome)}</span>
+      <div class="cab-painel">${O.botaoVoltar()}<span class="marca" aria-hidden="true">${esc(mark)}</span><span class="t">${esc(nome)}</span>
         <span class="acoes">
           <button class="navb" data-nav="back" data-key="app:${esc(id)}" aria-label="Voltar" ${info.back ? '' : 'disabled'}>${O.ic.esq({ s: 18 })}</button>
           <button class="navb" data-nav="reload" data-key="app:${esc(id)}" aria-label="Recarregar">${O.ic.recarregar({ s: 16 })}</button>
@@ -193,7 +194,7 @@
     if (!pr) return '<section class="painel"><div class="aviso">Projeto não encontrado.</div></section>';
     const url = pr.quadroApolo || apoloURL();
     return `<section class="painel" aria-label="Projeto ${esc(pr.nome)}" style="flex-direction:column">
-      <div class="cab-painel"><span class="marca" aria-hidden="true">${O.ic.apolo({ s: 18, c: 'var(--acento)' })}</span><span class="t">${esc(pr.nome)}</span><span class="pilula">Projeto</span>
+      <div class="cab-painel">${O.botaoVoltar()}<span class="marca" aria-hidden="true">${O.ic.apolo({ s: 18, c: 'var(--acento)' })}</span><span class="t">${esc(pr.nome)}</span><span class="pilula">Projeto</span>
         <span class="acoes">
           <button class="btn peq" data-proj="pasta">Abrir pasta</button>
           <button class="btn peq" data-proj="finder">Mostrar no Finder</button>

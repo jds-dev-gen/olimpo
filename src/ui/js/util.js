@@ -214,5 +214,7 @@ window.O = window.O || {};
     return `<span class="ext ${k}"${thumb} aria-hidden="true">${esc(label)}</span>`;
   };
 
+  O.botaoVoltar = () => `<button class="voltar" data-voltar-casa aria-label="Voltar ao ecrã principal (Esc)" title="Olimpo (Esc)">${O.ic.olimpo({ s: 18, c: 'var(--acento)' })}</button>`;
+  document.addEventListener('click', ev => { if (ev.target.closest('[data-voltar-casa]')) O.irPara('casa'); });
   O.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 })();

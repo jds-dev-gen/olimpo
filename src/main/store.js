@@ -47,6 +47,9 @@ function inicial() {
       esforcoClaude: 'medium',
       arranque: true,
       autoUpdate: true,
+      atalhoUniverso: 'Alt+Tab',
+      cantoUniverso: true,
+      barra: false,
       atalho: 'Alt+Space',
       cidade: { nome: 'Lisboa', lat: 38.7223, lon: -9.1393 }
     },

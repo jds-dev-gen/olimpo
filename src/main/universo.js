@@ -1,0 +1,141 @@
+'use strict';
+/*
+ * Universo: troca de apps sem barra no ecrã.
+ * O Olimpo é o sol; Zeus, Apolo e Ficheiros giram na órbita de dentro; as apps do espaço na de fora.
+ * Chama-se com ⌥Tab (mantém ⌥, empurra o rato na direção da app, larga ⌥) ou encostando o rato
+ * ao canto inferior esquerdo (e clicando no planeta).
+ *
+ * É uma janela transparente por cima de tudo; no Mac é um painel "não ativador" (NSPanel), para
+ * receber o teclado e o rato sem trazer o Olimpo para a frente das outras apps.
+ */
+const { BrowserWindow, screen, globalShortcut } = require('electron');
+const path = require('path');
+const P = require('./platform');
+
+const CORES = ['#e26a5a', '#5ab0e2', '#e2a65a', '#b49cf0', '#5ad28c', '#f08cb4', '#f0d45a', '#7fd6d0'];
+const corDe = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CORES[h % CORES.length]; };
+
+class Universo {
+  constructor({ store, apps, running, zeusApp, escolher, log, preload }) {
+    Object.assign(this, { store, apps, running, zeusApp, escolher, log, preload });
+    this.win = null;
+    this.aberto = false;
+    this.historico = [];      // apps que estiveram à frente, a mais recente primeiro (para o toque rápido voltar à anterior)
+    this.cantoTimer = null;
+    this.noCanto = 0;
+  }
+
+  criar() {
+    if (this.win && !this.win.isDestroyed()) return this.win;
+    const d = screen.getPrimaryDisplay();
+    this.win = new BrowserWindow({
+      ...d.bounds,
+      frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+      resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      skipTaskbar: true, show: false, focusable: true, acceptFirstMouse: true,
+      ...(P.isMac ? { type: 'panel' } : {}),
+      webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false }
+    });
+    this.win.setAlwaysOnTop(true, 'screen-saver');
+    try { this.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) { /* ok */ }
+    this.win.webContents.on('will-navigate', e => e.preventDefault());
+    this.pronto = new Promise(res => this.win.webContents.once('did-finish-load', res));
+    this.win.loadFile(path.join(__dirname, '..', 'universo', 'index.html'));
+    this.win.on('blur', () => { if (this.aberto) this.fechar(); });
+    this.win.on('closed', () => { this.win = null; this.aberto = false; });
+    return this.win;
+  }
+
+  /* A app que está à frente agora (no Mac, pelo lsappinfo: rápido e sem pedir autorização). */
+  async frente() {
+    if (!P.isMac) return '';
+    try {
+      const asn = (await P.run('/usr/bin/lsappinfo', ['front'], { timeout: 800 })).trim();
+      const out = await P.run('/usr/bin/lsappinfo', ['info', '-only', 'name', asn], { timeout: 800 });
+      const m = /"(?:LSDisplayName|name)"\s*=\s*"([^"]+)"/i.exec(out);
+      return m ? m[1] : '';
+    } catch (e) { return ''; }
+  }
+
+  /* Planetas do espaço atual. Direções fixas: 0 em cima e depois no sentido dos ponteiros (45° cada). */
+  async dados(frente) {
+    const S = this.store.get();
+    const e = this.store.espaco();
+    const run = this.running();
+    const planetas = [];
+    const juntar = (id, extra = {}) => {
+      const a = S.apps[id]; if (!a) return;
+      let caminho = a.caminho || null, tipo = a.tipo;
+      if (id === 'zeus' && this.zeusApp()) { caminho = this.zeusApp().caminho; tipo = 'mac'; }
+      if (tipo === 'mac' && !caminho) { const inst = this.apps.installed().find(x => x.id === id); caminho = inst && inst.caminho; }
+      const nomeMac = tipo === 'mac' ? (id === 'zeus' ? 'Zeus' : a.nome) : null;
+      planetas.push(Object.assign({
+        id, nome: a.nome, tipo, mark: (a.nome || '?')[0].toUpperCase(), caminho,
+        cor: corDe(a.nome),
+        aberta: tipo === 'mac' ? run.names.includes(nomeMac) : false,
+        frente: tipo === 'mac' && frente === nomeMac
+      }, extra));
+    };
+    juntar('zeus', { cor: '#7cc8f5', glifo: 'zeus' });
+    juntar('apolo', { cor: '#f5c77c', glifo: 'apolo' });
+    juntar('ficheiros', { cor: '#9fd58a', glifo: 'pasta' });
+    for (const id of e.apps) if (!['zeus', 'apolo', 'ficheiros'].includes(id) && planetas.length < 8) juntar(id);
+    // ícones das apps do Mac (lidos à parte e guardados em disco; ver apps.icon)
+    await Promise.all(planetas.map(async p => { if (p.caminho && !p.glifo) p.icone = await this.apps.icon(require('electron').app, p.caminho).catch(() => ''); }));
+    const anterior = this.historico[1] || null;
+    return { planetas, espaco: e.nome, cor: e.cor || 'oceano', espacos: S.espacos.length, anterior };
+  }
+
+  async abrir(modo, ponto) {
+    const win = this.criar();
+    const [frente] = await Promise.all([this.frente(), this.pronto]);
+    if (frente && frente !== 'Olimpo') { this.historico = [frente].concat(this.historico.filter(n => n !== frente)).slice(0, 6); }
+    const p = ponto || screen.getCursorScreenPoint();
+    const d = screen.getDisplayNearestPoint(p);
+    win.setBounds(d.bounds);
+    const dados = await this.dados(frente);
+    this.aberto = true;
+    win.webContents.send('universo', { tipo: 'abrir', modo, x: p.x - d.bounds.x, y: p.y - d.bounds.y, ...dados });
+    win.show();
+    win.focus();
+    if (this.aposAbrir) this.aposAbrir();
+  }
+
+  fechar() {
+    this.aberto = false;
+    if (this.win && !this.win.isDestroyed()) { this.win.webContents.send('universo', { tipo: 'fechar' }); this.win.hide(); }
+  }
+
+  async atualizar() {
+    if (!this.aberto || !this.win) return;
+    this.win.webContents.send('universo', { tipo: 'dados', ...(await this.dados(this.historico[0] || '')) });
+  }
+
+  /* Atalho: ⌥Tab por omissão. */
+  registar(acc) {
+    if (this.acc) { try { globalShortcut.unregister(this.acc); } catch (e) { /* ok */ } }
+    this.acc = acc || 'Alt+Tab';
+    try {
+      const ok = globalShortcut.register(this.acc, () => { if (this.aberto) return; this.abrir('manter').catch(e => this.log('universo: ' + e.message)); });
+      if (!ok) this.log('Atalho do Universo ocupado: ' + this.acc);
+      return ok;
+    } catch (e) { this.log('Atalho do Universo inválido: ' + this.acc); return false; }
+  }
+
+  /* Canto inferior esquerdo: vê a posição do rato 6 vezes por segundo (custa praticamente nada). */
+  canto(ligado) {
+    clearInterval(this.cantoTimer);
+    if (!ligado) return;
+    this.cantoTimer = setInterval(() => {
+      if (this.aberto) { this.noCanto = 0; return; }
+      const p = screen.getCursorScreenPoint();
+      const d = screen.getDisplayNearestPoint(p).bounds;
+      const dentro = p.x - d.x <= 2 && d.y + d.height - p.y <= 2;
+      this.noCanto = dentro ? this.noCanto + 1 : 0;
+      // um instante parado no canto (para não abrir por acaso)
+      if (this.noCanto === 2) this.abrir('clique', { x: d.x + 230, y: d.y + d.height - 230 }).catch(e => this.log('universo: ' + e.message));
+    }, 160);
+  }
+}
+
+module.exports = { Universo };

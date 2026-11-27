@@ -188,6 +188,9 @@
         <label>Pasta dos projetos<span class="campo"><input name="projetos" value="${esc(S.ficheiros.pastaProjetos)}"></span></label>
         <label>Cache do DaVinci Resolve<span class="campo"><input name="davinci" value="${esc(S.ficheiros.cacheDaVinci || '')}" placeholder="Ex.: ~/Movies/CacheClip (o Olimpo também procura sozinho)"></span></label>
         <label>Atalho da barra do Claude<span class="campo"><input name="atalho" value="${esc(d.atalho)}"></span><span class="dica">Ex.: Alt+Space (⌥ Espaço). O Ctrl Espaço do Mac está ocupado pela troca de idioma.</span></label>
+        <label>Atalho do Universo (trocar de app)<span class="campo"><input name="atalhoUniverso" value="${esc(d.atalhoUniverso || 'Alt+Tab')}"></span><span class="dica">Mantém ⌥, carrega Tab, empurra o rato na direção da app e larga ⌥. Um toque rápido volta à app anterior.</span></label>
+        <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="cantoUniverso" ${d.cantoUniverso !== false ? 'checked' : ''}> Abrir o Universo ao encostar o rato ao canto inferior esquerdo</label>
+        <label class="linha" style="color:#fff;font-size:14px"><input type="checkbox" name="barra" ${d.barra ? 'checked' : ''}> Mostrar também a barra flutuante em baixo (a antiga)</label>
         <label>Claude<span class="dica" style="font-size:13px;color:var(--t2)">${estadoClaude}</span>${aviso}</label>
         <div class="linha"><label style="flex:1">Modelo<span class="campo"><select name="modelo">${['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'].map(m => `<option ${m === d.modeloClaude ? 'selected' : ''}>${m}</option>`).join('')}</select></span></label>
           <label style="flex:1">Esforço<span class="campo"><select name="esforco">${[['low', 'Rápido'], ['medium', 'Normal'], ['high', 'Mais cuidado']].map(([v, n]) => `<option value="${v}" ${v === d.esforcoClaude ? 'selected' : ''}>${n}</option>`).join('')}</select></span></label></div>
@@ -204,7 +207,7 @@
       let apolo = x.apolo.value.trim(); if (apolo && !/^https?:\/\//.test(apolo)) apolo = 'https://' + apolo;
       await O.api.call('definicoes:guardar', {
         nome: x.nome.value,
-        definicoes: { autoUpdate: x.autoUpdate.checked, apoloUrl: apolo, atalho: x.atalho.value.trim() || 'Alt+Space', modeloClaude: x.modelo.value, esforcoClaude: x.esforco.value, arranque: x.arranque.checked },
+        definicoes: { autoUpdate: x.autoUpdate.checked, atalhoUniverso: x.atalhoUniverso.value.trim() || 'Alt+Tab', cantoUniverso: x.cantoUniverso.checked, barra: x.barra.checked, apoloUrl: apolo, atalho: x.atalho.value.trim() || 'Alt+Space', modeloClaude: x.modelo.value, esforcoClaude: x.esforco.value, arranque: x.arranque.checked },
         ficheiros: { entrada: x.entrada.value.split(',').map(s => s.trim()).filter(Boolean), entradaDias: Math.max(1, +x.dias.value || 14), pastaProjetos: x.projetos.value.trim() || '~/Projetos', cacheDaVinci: x.davinci.value.trim() }
       });
       O.fecharFolha(); O.toast('Guardado.');
