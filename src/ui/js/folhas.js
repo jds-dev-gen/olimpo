@@ -256,12 +256,48 @@
     O.$('[data-registo]', f).onclick = () => O.api.call('app:registo');
   };
 
+  /* ---------- ecrã dividido: duas apps do Mac lado a lado ---------- */
+  O.folhaDividir = async () => {
+    const r = await O.api.call('dividir:apps');
+    if (!r.mac) { O.toast('O ecrã dividido só funciona no Mac.'); return; }
+    const est = r.estado;
+    const nomes = r.nomes.slice().sort((a, b) => a.localeCompare(b, 'pt'));
+    const opc = sel => nomes.map(n => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const pre = est || { esq: nomes[0], dir: nomes[1], frac: 0.5 };
+    const f = O.folha(`<div class="cab"><div><h1 style="font-size:22px">Ecrã dividido</h1><p class="desc">Duas apps lado a lado. Arrasta a divisória entre elas para mudar o tamanho; duplo clique nela acaba a divisão. No Universo, escolher uma app com ⇧ põe-na ao lado da que está à frente.</p></div></div>
+      <form class="form" id="dv">
+        <div class="dv-ecra" aria-hidden="true"><i class="e"></i><i class="d"></i></div>
+        <div class="linha" style="gap:12px">
+          <label style="flex:1">À esquerda<span class="campo"><select name="esq">${opc(pre.esq)}</select></span></label>
+          <label style="flex:1">À direita<span class="campo"><select name="dir">${opc(pre.dir)}</select></span></label>
+        </div>
+        <div class="segm" role="group" aria-label="Tamanho" style="align-self:flex-start">
+          ${[[0.5, 'Metades'], [0.67, 'Esquerda maior'], [0.33, 'Direita maior']].map(([v, n]) => `<button type="button" style="white-space:nowrap" data-frac="${v}" aria-pressed="${Math.abs((pre.frac || 0.5) - v) < 0.05}">${n}</button>`).join('')}
+        </div>
+        <p class="dica">${nomes.length < 2 ? 'Abre pelo menos duas apps para as pôr lado a lado.' : 'Aparecem as apps que estão abertas. Precisa da autorização de Acessibilidade.'}</p>
+        <div class="rodape-f"><span>${est ? `<button type="button" class="btn fantasma" data-acabar>Acabar a divisão</button>` : ''}</span><div class="linha"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn prim" ${nomes.length < 2 ? 'disabled' : ''}>Dividir</button></div></div>
+      </form>`, { classe: 'estreita' });
+    let frac = pre.frac || 0.5;
+    const desenhar = () => { const e = O.$('.dv-ecra', f); e.style.setProperty('--f', frac); };
+    desenhar();
+    O.$$('[data-frac]', f).forEach(b => b.onclick = () => { frac = +b.dataset.frac; O.$$('[data-frac]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); desenhar(); });
+    const ac = O.$('[data-acabar]', f); if (ac) ac.onclick = async () => { await O.api.call('dividir:terminar'); O.fecharFolha(); O.toast('Divisão acabada. As janelas ficam onde estão.'); };
+    O.$('#dv', f).onsubmit = async ev => {
+      ev.preventDefault();
+      const x = ev.target;
+      O.fecharFolha();
+      const res = await O.api.call('dividir:aplicar', x.esq.value, x.dir.value, frac);
+      if (!res.ok) O.toast('Não consegui dividir o ecrã: ' + (res.erro || 'vê o registo de erros.'));
+    };
+  };
+
   /* ---------- menu ⋯ do ecrã principal ---------- */
   O.menuMais = anchor => O.menu(anchor, [
     { label: 'Editar espaço e cor', run: () => O.editar.abrir() },
     { label: 'Novo projeto', run: () => O.folhaProjeto() },
     { label: 'Acrescentar app', run: () => O.folhaAcrescentar() },
     { label: 'Ficheiros', run: () => O.abrirFicheiros() },
+    { label: 'Ecrã dividido…', run: () => O.folhaDividir() },
     '-',
     { label: 'Definições', run: () => O.folhaDefinicoes() },
     { label: 'Esconder o Olimpo', run: () => O.api.call('app:esconder') }

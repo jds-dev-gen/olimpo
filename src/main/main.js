@@ -25,6 +25,7 @@ const { Web } = require('./web');
 const { Updater } = require('./updater');
 const { Universo } = require('./universo');
 const { ZeusEncaixe } = require('./zeus-encaixe');
+const { Dividir } = require('./dividir');
 const { Imagens } = require('./imagens');
 const PKG = require('../../package.json');
 
@@ -42,7 +43,8 @@ let stopWatch = null;
 let summonedByShortcut = false;
 let updater = null;
 let universo = null;
-let zeusEnc = null;   // o Zeus instalado encaixado no painel (zeus-encaixe.js)
+let zeusEnc = null;
+let dividir = null;   // ecrã dividido (dividir.js)   // o Zeus instalado encaixado no painel (zeus-encaixe.js)
 let imagens = null;
 
 /* Registo de erros (olimpo.log na pasta de dados), para se perceber o que correu mal. */
@@ -360,7 +362,7 @@ async function meteo() {
 /* ------------------------------------------------------------------ */
 function fromUs(e) {
   const u = e.senderFrame && e.senderFrame.url || '';
-  return u.startsWith('file://') && (u.includes('/src/ui/') || u.includes('/src/dock/') || u.includes('/src/universo/'));
+  return u.startsWith('file://') && (u.includes('/src/ui/') || u.includes('/src/dock/') || u.includes('/src/universo/') || u.includes('/src/dividir/'));
 }
 function handle(ch, fn) {
   ipcMain.handle(ch, async (e, ...args) => {
@@ -410,6 +412,15 @@ async function miniaturaMac(p, size) {
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* ok */ }
   }
   try { return 'data:image/png;base64,' + fs.readFileSync(out).toString('base64'); } catch (e) { return ''; }
+}
+
+/* Nome da app do Mac de um planeta/app do Olimpo (para o ecrã dividido). */
+function nomeMac(id) {
+  if (id === 'zeus') return zeusApp() ? 'Zeus' : null;
+  const a = store.get().apps[id];
+  if (a && a.tipo === 'mac') return a.nome;
+  const inst = apps.installed().find(x => x.id === id);
+  return inst ? inst.nome : null;
 }
 
 /* Miniatura de um ficheiro (data URL). Mac: Quick Look num processo à parte (qlmanage), para uma miniatura difícil nunca derrubar o Olimpo. */
@@ -704,6 +715,17 @@ function setupIPC() {
   });
   handle('dock:state', () => dockState());
   handle('universo:oculto', () => { universo.oculto(); });
+  // ecrã dividido
+  handle('dividir:apps', async () => {
+    if (P.isMac) await refreshRunning().catch(() => {});
+    const nomes = (running.names || []).filter(n => n && n !== 'Olimpo');
+    return { nomes, estado: dividir.estado(), mac: P.isMac };
+  });
+  handle('dividir:aplicar', (esq, dir, frac) => dividir.aplicar(esq, dir, frac));
+  handle('dividir:arrastar', x => dividir.arrastar(x));
+  handle('dividir:largar', x => dividir.largar(x));
+  handle('dividir:trocar', () => { const p = dividir.estado(); return p ? dividir.aplicar(p.dir, p.esq, 1 - p.frac) : null; });
+  handle('dividir:terminar', () => dividir.terminar());
   /* Gravação do ecrã (Mac): precisa dela para as imagens das apps no Continuar. */
   handle('sistema:gravacao', async pedir => {
     if (!P.isMac) return { ok: true, mac: false };
@@ -735,9 +757,18 @@ function setupIPC() {
   handle('zeus:mostrar', () => zeusEnc.mostrar());
   handle('zeus:soltar', () => zeusEnc.soltar());
   handle('zeus:janela', async () => { await zeusEnc.soltar(); return openTarget({ app: 'zeus', janela: true }); });
-  handle('universo:escolher', async id => {
+  handle('universo:escolher', async (id, opts = {}) => {
     universo.fechar();
     if (!id) return;
+    // com ⇧: a app escolhida fica lado a lado com a que estava à frente
+    if (opts.dividir && P.isMac) {
+      const nome = nomeMac(id), antes = universo.historico[0];
+      if (nome && antes && antes !== 'Olimpo' && antes !== nome) {
+        const r = await dividir.aplicar(antes, nome, 0.5);
+        if (!r.ok && r.erro) showMain({ aviso: 'Ecrã dividido: ' + r.erro });
+        return;
+      }
+    }
     if (id === 'olimpo') { showMain({ casa: true }); return; }
     // documento aberto: volta à janela dele, na app onde está aberto
     if (id.startsWith('ficheiro:')) {
@@ -803,6 +834,7 @@ app.whenReady().then(() => {
     aCorrer: async () => { await refreshRunning().catch(() => {}); return running.names.includes('Zeus'); },
     log
   });
+  dividir = new Dividir({ apps, running: () => running, log, preload: path.join(__dirname, '..', 'preload', 'ui.js'), frente: () => universo.frente() });
   universo = new Universo({
     miniatura: p => miniatura(p, 96),
     store, apps, zeusApp, log,

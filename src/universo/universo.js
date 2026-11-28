@@ -99,7 +99,7 @@
     });
     html += `<div class="sol" data-sol>${SOL}OLIMPO</div><div class="ficheiros">${ficheirosHTML(m.ficheiros || [])}</div>`;
     const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : st.modo === 'toque' ? 'aponta e clica, ou toca ⌥ · setas e Enter · Esc fecha' : 'clica na app · Esc fecha';
-    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}${m.semAcesso ? '<br><span class="aviso-doc">documentos abertos: falta a autorização de Acessibilidade</span>' : ''}</div>`;
+    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}<br><span class="dica-div">com ⇧: lado a lado com a app atual</span>${m.semAcesso ? '<br><span class="aviso-doc">documentos abertos: falta a autorização de Acessibilidade</span>' : ''}</div>`;
     roda.innerHTML = html;
     apontar();
   }
@@ -164,7 +164,7 @@
     const el = typeof st.alvo === 'number' ? roda.querySelector(`.planeta[data-i="${st.alvo}"]`) : st.alvo === 'sol' ? roda.querySelector('[data-sol]') : typeof st.alvo === 'string' ? roda.querySelector(`.ficheiro[data-f="${st.alvo.slice(1)}"]`) : null;
     if (el) el.classList.add('escolhido');
     sair();
-    api.call('universo:escolher', id);
+    api.call('universo:escolher', id, { dividir: !!st.shift && typeof st.alvo === 'number' });
   }
   function fechar() { sair(); api.call('universo:escolher', null); }
 
@@ -201,8 +201,13 @@
     else if (/^[1-8]$/.test(ev.key) && +ev.key <= st.dados.planetas.length) { ev.preventDefault(); marcar(+ev.key - 1); escolher(); }
     else if (ev.key === 'Tab') { ev.preventDefault(); }   // ⌥Tab outra vez com a roda aberta não faz nada
   });
+  // ⇧ carregado ao escolher uma app: fica lado a lado com a que estava à frente (ecrã dividido)
+  const marcaShift = v => { st.shift = v; roda.classList.toggle('dividir', !!v && st.aberto); };
+  window.addEventListener('keydown', ev => { if (ev.key === 'Shift') marcaShift(true); }, true);
+  window.addEventListener('keyup', ev => { if (ev.key === 'Shift') marcaShift(false); }, true);
   window.addEventListener('mousedown', ev => {
     if (!st.aberto) return;
+    marcaShift(ev.shiftKey);
     st.mx = ev.clientX; st.my = ev.clientY; apontar();
     if (st.alvo == null) fechar(); else escolher();
   });

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'">
+<title>Divisória do ecrã dividido</title>
+<style>
+  :root { --acento: #7cc8f5; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  /* a costura: uma linha fina que ganha corpo ao passar o rato */
+  .costura { position: absolute; inset: 0; cursor: col-resize; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .costura::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px;
+    background: linear-gradient(180deg, transparent, rgba(255,255,255,.28) 12%, rgba(255,255,255,.28) 88%, transparent); transition: width .15s, margin .15s, background .15s; }
+  .costura:hover::before, .costura.ativa::before { width: 4px; margin-left: -2px; background: linear-gradient(180deg, transparent, var(--acento) 8%, var(--acento) 92%, transparent); box-shadow: 0 0 12px var(--acento); }
+  .pega { position: relative; width: 10px; height: 56px; border-radius: 6px; background: rgba(20,24,34,.92); border: 1px solid rgba(255,255,255,.3);
+    box-shadow: 0 4px 14px rgba(0,0,0,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .pega i { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.7); }
+  .costura:hover .pega, .costura.ativa .pega { border-color: var(--acento); }
+  .trocar { position: absolute; top: calc(50% + 40px); left: 50%; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3);
+    background: rgba(20,24,34,.92); color: #fff; font: 12px system-ui; line-height: 20px; text-align: center; cursor: pointer; opacity: 0; transition: opacity .15s; padding: 0; }
+  .costura:hover .trocar { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="costura" id="c" title="Arrasta para mudar o tamanho · duplo clique acaba a divisão">
+  <div class="pega" aria-hidden="true"><i></i><i></i><i></i></div>
+  <button class="trocar" id="t" title="Trocar de lado" aria-label="Trocar as apps de lado">⇄</button>
+</div>
+<script src="dividir.js"></script>
+</body>
+</html>
