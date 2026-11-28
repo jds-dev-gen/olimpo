@@ -39,6 +39,7 @@ module.exports = async function shots(getWin, file) {
       if (s.universo.largar) { w.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Alt' }); await wait(500); }
       if (s.universo.clicar) { const [x, y] = s.universo.clicar; w.webContents.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 }); w.webContents.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); await wait(600); }
     }
+    if (s.bounds) { win.setBounds({ x: s.bounds[0], y: s.bounds[1], width: s.bounds[2], height: s.bounds[3] }); await wait(800); }
     if (s.ujs) { try { console.log('[ujs]', JSON.stringify(await global.__olimpo.universo.win.webContents.executeJavaScript(s.ujs, true))); } catch (e) { console.log('[ujs erro]', e.message); } }
     if (s.shot) await new Promise(r => execFile('import', ['-window', 'root', path.join(out, s.shot + '.png')], () => r()));
   }

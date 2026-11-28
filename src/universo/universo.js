@@ -164,7 +164,7 @@
     const el = typeof st.alvo === 'number' ? roda.querySelector(`.planeta[data-i="${st.alvo}"]`) : st.alvo === 'sol' ? roda.querySelector('[data-sol]') : typeof st.alvo === 'string' ? roda.querySelector(`.ficheiro[data-f="${st.alvo.slice(1)}"]`) : null;
     if (el) el.classList.add('escolhido');
     sair();
-    api.call('universo:escolher', id, { dividir: !!st.shift && typeof st.alvo === 'number' });
+    api.call('universo:escolher', id, { dividir: !!st.shift && (typeof st.alvo === 'number' || st.alvo === 'sol') });
   }
   function fechar() { sair(); api.call('universo:escolher', null); }
 

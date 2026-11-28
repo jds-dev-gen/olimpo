@@ -262,9 +262,10 @@
     if (!r.mac) { O.toast('O ecrã dividido só funciona no Mac.'); return; }
     const est = r.estado;
     const nomes = r.nomes.slice().sort((a, b) => a.localeCompare(b, 'pt'));
-    const opc = sel => nomes.map(n => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
-    const pre = est || { esq: nomes[0], dir: nomes[1], frac: 0.5 };
-    const f = O.folha(`<div class="cab"><div><h1 style="font-size:22px">Ecrã dividido</h1><p class="desc">Duas apps lado a lado. Arrasta a divisória entre elas para mudar o tamanho; duplo clique nela acaba a divisão. No Universo, escolher uma app com ⇧ põe-na ao lado da que está à frente.</p></div></div>
+    const OLI = [['Olimpo', 'Olimpo (ecrã principal)'], ['Olimpo:ficheiros', 'Olimpo (Ficheiros)']];
+    const opc = sel => OLI.map(([v, n]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${n}</option>`).join('') + '<option disabled>──────────</option>' + nomes.map(n => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const pre = est || { esq: 'Olimpo:ficheiros', dir: nomes[0], frac: 0.5 };
+    const f = O.folha(`<div class="cab"><div><h1 style="font-size:22px">Ecrã dividido</h1><p class="desc">Duas apps lado a lado — o próprio Olimpo (o ecrã principal ou os Ficheiros) também pode ser um dos lados. Arrasta a divisória entre elas para mudar o tamanho; duplo clique nela acaba a divisão. No Universo, escolher uma app com ⇧ põe-na ao lado da que está à frente.</p></div></div>
       <form class="form" id="dv">
         <div class="dv-ecra" aria-hidden="true"><i class="e"></i><i class="d"></i></div>
         <div class="linha" style="gap:12px">
@@ -274,8 +275,8 @@
         <div class="segm" role="group" aria-label="Tamanho" style="align-self:flex-start">
           ${[[0.5, 'Metades'], [0.67, 'Esquerda maior'], [0.33, 'Direita maior']].map(([v, n]) => `<button type="button" style="white-space:nowrap" data-frac="${v}" aria-pressed="${Math.abs((pre.frac || 0.5) - v) < 0.05}">${n}</button>`).join('')}
         </div>
-        <p class="dica">${nomes.length < 2 ? 'Abre pelo menos duas apps para as pôr lado a lado.' : 'Aparecem as apps que estão abertas. Precisa da autorização de Acessibilidade.'}</p>
-        <div class="rodape-f"><span>${est ? `<button type="button" class="btn fantasma" data-acabar>Acabar a divisão</button>` : ''}</span><div class="linha"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn prim" ${nomes.length < 2 ? 'disabled' : ''}>Dividir</button></div></div>
+        <p class="dica">${nomes.length < 1 ? 'Abre outra app para a pôr ao lado do Olimpo.' : 'Aparecem o Olimpo e as apps que estão abertas. Precisa da autorização de Acessibilidade.'}</p>
+        <div class="rodape-f"><span>${est ? `<button type="button" class="btn fantasma" data-acabar>Acabar a divisão</button>` : ''}</span><div class="linha"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn prim" ${nomes.length < 1 ? 'disabled' : ''}>Dividir</button></div></div>
       </form>`, { classe: 'estreita' });
     let frac = pre.frac || 0.5;
     const desenhar = () => { const e = O.$('.dv-ecra', f); e.style.setProperty('--f', frac); };

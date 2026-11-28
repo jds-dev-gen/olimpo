@@ -89,6 +89,9 @@
     }
     if (c.abrir) O.abrirAlvo({ app: c.abrir });
     if (c.aviso) O.toast(c.aviso);
+    // ecrã dividido com o Olimpo de um dos lados
+    if (c.metade !== undefined) document.body.classList.toggle('metade', !!c.metade);
+    if (c.ficheiros) O.abrirFicheiros({ tab: 'explorador' });
     // do Universo: voltar ao documento aberto no visor
     if (c.ver) { const f = O.visor.aberto && O.visor.lista[O.visor.i]; if (!f || f.path !== c.ver) O.visor.abrirCaminho(c.ver); }
     if (c.projeto) O.abrirProjeto(c.projeto);

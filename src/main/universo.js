@@ -188,6 +188,7 @@ class Universo {
   async abrir(modo, ponto) {
     const win = this.criar();
     const [frente] = await Promise.all([this.frente(), this.pronto]);
+    this.frenteAoAbrir = frente;
     if (frente && frente !== 'Olimpo') { this.historico = [frente].concat(this.historico.filter(n => n !== frente)).slice(0, 6); }
     const p = ponto || screen.getCursorScreenPoint();
     const d = screen.getDisplayNearestPoint(p);

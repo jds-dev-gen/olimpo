@@ -65,6 +65,9 @@ process.on('unhandledRejection', e => log('unhandledRejection: ' + (e && e.stack
 /* Janelas                                                             */
 /* ------------------------------------------------------------------ */
 function displayRect() {
+  // em ecrã dividido com o Olimpo de um dos lados, a janela fica na sua metade
+  const r = dividir && dividir.rectOlimpo && dividir.rectOlimpo();
+  if (r) return r;
   const d = screen.getPrimaryDisplay();
   return d.workArea;
 }
@@ -718,7 +721,7 @@ function setupIPC() {
   // ecrã dividido
   handle('dividir:apps', async () => {
     if (P.isMac) await refreshRunning().catch(() => {});
-    const nomes = (running.names || []).filter(n => n && n !== 'Olimpo');
+    const nomes = (running.names || []).filter(n => n && n !== 'Olimpo' && n !== 'Electron');
     return { nomes, estado: dividir.estado(), mac: P.isMac };
   });
   handle('dividir:aplicar', (esq, dir, frac) => dividir.aplicar(esq, dir, frac));
@@ -762,8 +765,10 @@ function setupIPC() {
     if (!id) return;
     // com ⇧: a app escolhida fica lado a lado com a que estava à frente
     if (opts.dividir && P.isMac) {
-      const nome = nomeMac(id), antes = universo.historico[0];
-      if (nome && antes && antes !== 'Olimpo' && antes !== nome) {
+      // o Olimpo também conta: o sol (com ⇧) ou o Olimpo que estava à frente
+      const nome = id === 'olimpo' ? 'Olimpo' : nomeMac(id);
+      const antes = universo.frenteAoAbrir === 'Olimpo' && nome !== 'Olimpo' ? 'Olimpo' : universo.historico[0];
+      if (nome && antes && antes !== nome) {
         const r = await dividir.aplicar(antes, nome, 0.5);
         if (!r.ok && r.erro) showMain({ aviso: 'Ecrã dividido: ' + r.erro });
         return;
@@ -834,7 +839,14 @@ app.whenReady().then(() => {
     aCorrer: async () => { await refreshRunning().catch(() => {}); return running.names.includes('Zeus'); },
     log
   });
-  dividir = new Dividir({ apps, running: () => running, log, preload: path.join(__dirname, '..', 'preload', 'ui.js'), frente: () => universo.frente() });
+  dividir = new Dividir({
+    apps, running: () => running, log, preload: path.join(__dirname, '..', 'preload', 'ui.js'), frente: () => universo.frente(),
+    olimpo: {
+      por: (r, vista) => { if (!win) return; win.setBounds(r); send('cmd', vista === 'ficheiros' ? { ficheiros: true, metade: true } : { casa: true, metade: true }); },
+      inteiro: () => { if (!win) return; win.setBounds(screen.getPrimaryDisplay().workArea); send('cmd', { metade: false }); },
+      frente: () => { if (!win) return; if (P.isMac) app.focus({ steal: true }); win.show(); win.focus(); }
+    }
+  });
   universo = new Universo({
     miniatura: p => miniatura(p, 96),
     store, apps, zeusApp, log,

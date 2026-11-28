@@ -500,3 +500,19 @@ body.com-barra #paineis, body.com-barra #ficheiros { bottom: 128px; }
   .continuar-mod .fila > :nth-child(5) { display: none; }
   .topo .lado { width: auto; }
 }
+
+/* ecrã dividido: o Olimpo em meia largura (no fim, para ganhar às regras de cima) */
+@media (max-width: 900px) {
+  #casa { padding: 22px 24px 0; }
+  .cmd-zona { width: 100% !important; }
+  .cmd { padding-left: 18px; }
+  .modulos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .continuar-mod .fila { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .continuar-mod .fila > :nth-child(n+4) { display: none; }
+  .saudacao { font-size: 34px; }
+  .tile { width: 82px; height: 82px; }
+  .mosaico { gap: 10px; }
+  .exp-lado { width: 170px; }
+  .exp-filtro { display: none; }
+  .aviso-grav { display: block; margin: 6px 0 0; }
+}

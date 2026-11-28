@@ -59,7 +59,7 @@ Debaixo da barra do Claude ficam os mosaicos das apps: **Zeus, Apolo e Ficheiros
 
 Cada espaço tem a sua **cor ambiente** (Oceano, Lavanda, Aurora, Floresta, Poente, Rubi, Areia, Grafite): ⋯ › Editar espaço e cor. Os espaços novos recebem uma cor ainda não usada.
 
-**Ecrã dividido**: duas apps do Mac lado a lado (menu ⋯ › Ecrã dividido…, ou no Universo escolher uma app com ⇧ para a pôr ao lado da que está à frente). Uma divisória fina entre as duas arrasta-se para mudar o tamanho; ⇄ troca de lado; duplo clique acaba a divisão. Precisa da autorização de Acessibilidade.
+**Ecrã dividido**: duas apps do Mac lado a lado (menu ⋯ › Ecrã dividido…, ou no Universo escolher uma app com ⇧ para a pôr ao lado da que está à frente). Uma divisória fina entre as duas arrasta-se para mudar o tamanho; ⇄ troca de lado; duplo clique acaba a divisão. O próprio Olimpo (o ecrã principal ou os Ficheiros) também pode ser um dos lados: a janela do Olimpo fica na sua metade e volta ao ecrã todo ao acabar; no Universo, ⇧ no sol põe o Olimpo ao lado da app atual. Precisa da autorização de Acessibilidade.
 
 **Partilhar e Apagar**: no visor e no explorador (com algo selecionado) há "Partilhar" — no Mac abre o menu de partilha do sistema: Mail, Mensagens, AirDrop, Notas e as apps com extensão de partilha, como o WhatsApp — e "Apagar", que move para o Lixo depois de confirmar (⌘⌫).
 

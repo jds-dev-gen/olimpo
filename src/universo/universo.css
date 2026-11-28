@@ -55,7 +55,7 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .legenda .dica-div { opacity: .75; }
 /* ⇧ carregado: o planeta apontado mostra que vai ficar lado a lado */
 .roda.dividir .legenda .dica-div { opacity: 1; color: var(--acento); font-weight: 600; }
-.roda.dividir .planeta.alvo::after { content: "◧"; position: absolute; right: -10px; bottom: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--acento); color: #04060a; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.roda.dividir .sol.alvo::after, .roda.dividir .planeta.alvo::after { content: "◧"; position: absolute; right: -10px; bottom: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--acento); color: #04060a; font-size: 12px; line-height: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 /* documentos abertos: terceira órbita, mais discreta */
 .roda.com-ficheiros .ceu { left: -238px; top: -238px; width: 476px; height: 476px; }
 .orbita.fich { display: none; border: 1px dotted rgba(255,255,255,.1); animation: gira 200s linear infinite, orbAbre .7s .12s var(--suave) both; }
