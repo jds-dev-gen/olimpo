@@ -9,8 +9,9 @@
 (() => {
   const O = window.O, esc = O.esc;
   const X = O.exp = { pasta: '~', atras: [], frente: [], sel: new Set(), ancora: null, vista: 'lista', ordem: 'nome', asc: true, ocultos: false, filtro: '', itens: [], discos: [] };
-  try { const v = JSON.parse(localStorage.getItem('olimpo-explorador') || '{}'); Object.assign(X, { vista: v.vista || 'lista', ordem: v.ordem || 'nome', asc: v.asc !== false }); } catch (e) { /* sem preferências */ }
-  const guardarPrefs = () => { try { localStorage.setItem('olimpo-explorador', JSON.stringify({ vista: X.vista, ordem: X.ordem, asc: X.asc })); } catch (e) { /* ok */ } };
+  // a vista (lista/grelha) fica guardada; a ordem começa sempre por nome (A → Z)
+  try { const v = JSON.parse(localStorage.getItem('olimpo-explorador') || '{}'); Object.assign(X, { vista: v.vista || 'lista' }); } catch (e) { /* sem preferências */ }
+  const guardarPrefs = () => { try { localStorage.setItem('olimpo-explorador', JSON.stringify({ vista: X.vista })); } catch (e) { /* ok */ } };
 
   /* ---------- separadores ---------- */
   X.tabs = [{ pasta: '~', atras: [], frente: [], filtro: '' }]; X.ativa = 0;
@@ -67,7 +68,7 @@
   const nomeDe = p => { const c = curto(p); if (c === '~') return 'Início'; const f = FAV().find(x => abs(x[1]) === abs(p)); return f ? f[0] : c.split('/').filter(Boolean).pop() || '/'; };
 
   O.explorador = {
-    abrir: pasta => { if (pasta && abs(pasta) !== abs(X.pasta)) { X.atras.push(X.pasta); X.frente = []; X.pasta = pasta; X.sel.clear(); X.filtro = ''; } },
+    abrir: pasta => { X.ordem = 'nome'; X.asc = true; if (pasta && abs(pasta) !== abs(X.pasta)) { X.atras.push(X.pasta); X.frente = []; X.pasta = pasta; X.sel.clear(); X.filtro = ''; } },
     render: box => {
       X.box = box;
       box.innerHTML = `<div class="exp ol-in">
@@ -88,6 +89,7 @@
               <button class="btn peq fantasma" data-x="partilhar" title="Mail, Mensagens, AirDrop, WhatsApp…">${O.ic.partilhar({ s: 14 })} Partilhar</button>
               <button class="btn peq fantasma perigo" data-x="apagar" title="Mover para o Lixo (⌘⌫)">${O.ic.lixo({ s: 14 })} Apagar</button>
             </span>
+            <button class="btn peq fantasma" data-x="ordenar" title="Ordenar por nome, data de modificação, data de criação, tamanho ou tipo">${O.ic.ordenar ? O.ic.ordenar({ s: 14 }) : '⇅'} Ordenar</button>
             <button class="btn peq" data-x="nova" title="Pasta nova (⇧⌘N)">+ Pasta</button>
             <button class="ico-btn" data-x="mais" aria-label="Mais opções" style="width:34px;height:34px;border-radius:10px">${O.ic.mais({ s: 16 })}</button>
           </div>
@@ -129,15 +131,7 @@
   function ordenados() {
     const f = X.filtro.toLowerCase();
     const l = X.itens.filter(i => !f || i.nome.toLowerCase().includes(f));
-    const dir = X.asc ? 1 : -1;
-    const cmp = {
-      nome: (a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true, sensitivity: 'base' }),
-      data: (a, b) => a.mtime - b.mtime,
-      tam: (a, b) => (a.size || 0) - (b.size || 0),
-      tipo: (a, b) => (a.ext || '').localeCompare(b.ext || '') || a.nome.localeCompare(b.nome, 'pt')
-    }[X.ordem];
-    // as pastas ficam sempre primeiro
-    return l.sort((a, b) => ((b.kind === 'pasta') - (a.kind === 'pasta')) || dir * cmp(a, b));
+    return O.ordenarFicheiros(l, X.ordem, X.asc);
   }
 
   const TIPO = { pasta: 'Pasta', doc: 'Documento', img: 'Imagem', audio: 'Áudio', video: 'Vídeo', apps: 'App', outros: 'Ficheiro' };
@@ -147,13 +141,14 @@
     X.vistos = l;
     const seta = k => X.ordem === k ? (X.asc ? ' ↑' : ' ↓') : '';
     cab.hidden = X.vista !== 'lista';
-    cab.innerHTML = `<button data-ord="nome" style="flex:1;text-align:left;padding-left:72px">Nome${seta('nome')}</button><button data-ord="tam" style="width:90px;text-align:right">Tamanho${seta('tam')}</button><button data-ord="data" style="width:130px;text-align:right">Modificado${seta('data')}</button><button data-ord="tipo" style="width:110px;text-align:right;padding-right:14px">Tipo${seta('tipo')}</button>`;
+    cab.innerHTML = `<button data-ord="nome" style="flex:1;text-align:left;padding-left:72px">Nome${seta('nome')}</button><button data-ord="tam" style="width:90px;text-align:right">Tamanho${seta('tam')}</button><button data-ord="${X.ordem === 'criado' ? 'criado' : 'data'}" style="width:130px;text-align:right">${X.ordem === 'criado' ? 'Criado' + seta('criado') : 'Modificado' + seta('data')}</button><button data-ord="tipo" style="width:110px;text-align:right;padding-right:14px">Tipo${seta('tipo')}</button>`;
     lista.classList.toggle('grelha', X.vista === 'grelha');
     if (!l.length) { lista.innerHTML = `<div class="vazio" style="padding:40px;text-align:center">${X.filtro ? 'Nada com esse nome nesta pasta.' : 'Pasta vazia. Larga aqui ficheiros para os mover para esta pasta.'}</div>`; rodape(); return; }
     lista.innerHTML = l.map((f, i) => {
       const sel = X.sel.has(f.path);
-      const data = new Date(f.mtime);
-      const quando = O.quandoCurto(f.mtime) === 'Hoje' ? 'Hoje, ' + O.hora(data) : data.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+      const t = X.ordem === 'criado' ? (f.criado || f.mtime) : f.mtime;
+      const data = new Date(t);
+      const quando = O.quandoCurto(t) === 'Hoje' ? 'Hoje, ' + O.hora(data) : data.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
       if (X.vista === 'grelha') return `<div class="exp-it g" role="option" aria-selected="${sel}" data-i="${i}" draggable="true" title="${esc(f.nome)}">${O.ext(f).replace('class="ext', 'class="ext grande')}<span class="n">${esc(f.nome)}</span></div>`;
       return `<div class="exp-it" role="option" aria-selected="${sel}" data-i="${i}" draggable="true">
         ${O.ext(f)}<span class="n">${esc(f.nome)}</span><span class="t">${f.size != null && f.kind !== 'pasta' ? esc(O.bytes(f.size)) : '—'}</span><span class="d">${esc(quando)}</span><span class="k">${esc(f.kind === 'pasta' ? 'Pasta' : (f.ext ? f.ext.toUpperCase() : TIPO[f.kind] || 'Ficheiro'))}</span></div>`;
@@ -310,9 +305,9 @@
       const t = ev.target;
       const irB = t.closest('[data-ir]'); if (irB) { ir(irB.dataset.ir); return; }
       const x = t.closest('[data-x]');
-      if (x) { ({ atras, frente, cima, nova: novaPasta, mais: () => menuMais(x), partilhar: () => O.partilhar(selecionados().map(i => i.path), x), apagar: () => lixo(selecionados()) })[x.dataset.x](); return; }
+      if (x) { ({ atras, frente, cima, nova: novaPasta, mais: () => menuMais(x), partilhar: () => O.partilhar(selecionados().map(i => i.path), x), apagar: () => lixo(selecionados()), ordenar: () => O.menuOrdenar(x, X.ordem, X.asc, (o, a) => { X.ordem = o; X.asc = a; desenhar(); }) })[x.dataset.x](); return; }
       const v = t.closest('[data-vista]'); if (v) { X.vista = v.dataset.vista; guardarPrefs(); O.$$('[data-vista]', box).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === X.vista))); desenhar(); return; }
-      const o = t.closest('[data-ord]'); if (o) { if (X.ordem === o.dataset.ord) X.asc = !X.asc; else { X.ordem = o.dataset.ord; X.asc = o.dataset.ord === 'nome' || o.dataset.ord === 'tipo'; } guardarPrefs(); desenhar(); return; }
+      const o = t.closest('[data-ord]'); if (o) { if (X.ordem === o.dataset.ord) X.asc = !X.asc; else { X.ordem = o.dataset.ord; X.asc = o.dataset.ord === 'nome' || o.dataset.ord === 'tipo'; } desenhar(); return; }
       const it = t.closest('.exp-it');
       if (it) {
         const l = X.vistos, i = +it.dataset.i, f = l[i];

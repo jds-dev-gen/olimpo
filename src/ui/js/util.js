@@ -206,12 +206,31 @@ window.O = window.O || {};
     });
   };
 
+  /*
+   * Ordenar ficheiros (as pastas ficam sempre primeiro).
+   * ordem: nome | data (modificação) | criado | tam | tipo; asc: crescente.
+   */
+  O.ORDENS = [['nome', true, 'Nome (A → Z)'], ['nome', false, 'Nome (Z → A)'], ['data', false, 'Data de modificação (mais recentes)'], ['criado', false, 'Data de criação (mais recentes)'], ['criado', true, 'Data de criação (mais antigos)'], ['tam', false, 'Tamanho (maiores)'], ['tipo', true, 'Tipo']];
+  O.ordenarFicheiros = (l, ordem = 'nome', asc = true) => {
+    const dir = asc ? 1 : -1;
+    const nome = (a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true, sensitivity: 'base' });
+    const cmp = {
+      nome,
+      data: (a, b) => (a.mtime || 0) - (b.mtime || 0),
+      criado: (a, b) => (a.criado || a.mtime || 0) - (b.criado || b.mtime || 0),
+      tam: (a, b) => (a.size || 0) - (b.size || 0),
+      tipo: (a, b) => (a.ext || '').localeCompare(b.ext || '') || nome(a, b)
+    }[ordem] || nome;
+    return l.slice().sort((a, b) => ((b.kind === 'pasta') - (a.kind === 'pasta')) || dir * cmp(a, b) || nome(a, b));
+  };
+  O.menuOrdenar = (anchor, atual, asc, escolher) => O.menu(anchor, O.ORDENS.map(([o, a, n]) => ({ label: (o === atual && a === asc ? '✓ ' : '') + n, run: () => escolher(o, a) })));
+
   /* emblema da extensão (PDF, WAV…) com a cor do tipo */
   O.ext = f => {
     const k = f.kind === 'outros' ? '' : f.kind;
     if (f.kind === 'pasta') return `<span class="ext pasta" aria-hidden="true">${O.ic.pasta({ s: 20, c: 'currentColor' })}</span>`;
     const label = (f.ext || '?').toUpperCase().slice(0, 4);
-    const thumb = (f.kind === 'img' || f.kind === 'video' || f.ext === 'pdf') && f.path ? ` data-thumb="${esc(f.path)}"` : '';
+    const thumb = f.path && (f.kind === 'img' || f.kind === 'video' || f.ext === 'pdf' || (O.plataforma === 'darwin' && f.kind !== 'apps' && !f.pacote)) ? ` data-thumb="${esc(f.path)}"` : '';
     return `<span class="ext ${k}"${thumb} aria-hidden="true">${esc(label)}</span>`;
   };
 

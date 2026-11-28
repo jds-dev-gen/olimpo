@@ -90,7 +90,7 @@ async function describe(paths) {
   for (const p of paths) {
     try {
       const st = await fsp.stat(p);
-      out.push({ path: p, nome: path.basename(p), onde: tilde(path.dirname(p)), size: st.isDirectory() ? null : st.size, mtime: st.mtimeMs, kind: st.isDirectory() ? 'pasta' : kindOf(p), ext: st.isDirectory() ? '' : extOf(p) });
+      out.push({ path: p, nome: path.basename(p), onde: tilde(path.dirname(p)), size: st.isDirectory() ? null : st.size, mtime: st.mtimeMs, criado: st.birthtimeMs || st.ctimeMs, kind: st.isDirectory() ? 'pasta' : kindOf(p), ext: st.isDirectory() ? '' : extOf(p) });
     } catch (e) { /* já não existe */ }
   }
   return out;
@@ -264,7 +264,8 @@ async function listDir(dir, { limit = 5000, ocultos = false } = {}) {
   const items = await describe(names.filter(n => ocultos || !n.startsWith('.')).slice(0, limit).map(n => path.join(dir, n)));
   // pacotes do Mac (.app, bibliotecas de Fotos…) são "ficheiros", não pastas para explorar
   items.forEach(it => { if (it.kind === 'pasta' && /\.(app|photoslibrary|bundle|pkg|fcpbundle|drp|logicx|band)$/i.test(it.nome)) { it.kind = /\.app$/i.test(it.nome) ? 'apps' : 'outros'; it.ext = extOf(it.nome); it.pacote = true; } });
-  return items.sort((a, b) => ((b.kind === 'pasta') - (a.kind === 'pasta')) || b.mtime - a.mtime);
+  // por omissão, por ordem alfabética (as pastas primeiro)
+  return items.sort((a, b) => ((b.kind === 'pasta') - (a.kind === 'pasta')) || a.nome.localeCompare(b.nome, 'pt', { numeric: true, sensitivity: 'base' }));
 }
 
 /* Explorador: criar pasta, mudar o nome (nunca por cima de outro), discos ligados. */

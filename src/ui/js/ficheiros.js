@@ -208,15 +208,23 @@
     const acum = [];
     const mig = partes.map((x, i) => { acum.push(x); const caminho = (p.startsWith('/') ? '/' : '') + acum.join('/'); return `<button data-ir="${esc(caminho)}">${esc(x === '~' ? 'Início' : x)}</button>${i < partes.length - 1 ? '<span aria-hidden="true">›</span>' : ''}`; }).join('');
     box.innerHTML = `<div class="migalhas" style="margin-bottom:10px"><button data-voltar>${O.ic.esq({ s: 14 })} Voltar</button><span aria-hidden="true">·</span>${mig}
-      <span style="flex:1"></span><button data-finder>Mostrar no Finder</button><button data-partilhar>${O.ic.partilhar({ s: 14 })} Partilhar</button></div><div id="f-lista"><div class="vazio">A carregar…</div></div>`;
+      <span style="flex:1"></span><button data-ordenar>⇅ Ordenar</button><button data-finder>Mostrar no Finder</button><button data-partilhar>${O.ic.partilhar({ s: 14 })} Partilhar</button></div><div id="f-lista"><div class="vazio">A carregar…</div></div>`;
     O.$('[data-voltar]', box).onclick = () => { F.pasta = null; resultados(); };
     O.$('[data-finder]', box).onclick = () => O.api.call('files:reveal', p);
     O.$('[data-partilhar]', box).onclick = ev => O.partilhar([p], ev.currentTarget);
     O.$$('[data-ir]', box).forEach(b => b.onclick = () => { F.pasta = b.dataset.ir; resultados(); });
-    const l = await O.api.call('files:list', p);
-    const lb = O.$('#f-lista'); if (!lb) return;
-    lb.innerHTML = l.length ? l.map(f => O.linhaFicheiro(f)).join('') : '<div class="vazio">Pasta vazia.</div>';
-    O.ligarFicheiros(lb, l);
+    const l0 = await O.api.call('files:list', p);
+    let ordem = 'nome', asc = true;
+    const pintar = () => {
+      const lb = O.$('#f-lista'); if (!lb) return;
+      const l = O.ordenarFicheiros(l0, ordem, asc);
+      lb.innerHTML = l.length ? l.map(f => O.linhaFicheiro(f)).join('') : '<div class="vazio">Pasta vazia.</div>';
+      return { lb, l };
+    };
+    O.$('[data-ordenar]', box).onclick = ev => O.menuOrdenar(ev.currentTarget, ordem, asc, (o2, a2) => { ordem = o2; asc = a2; const r = pintar(); if (r) O.preencherMiniaturas(r.lb); });
+    const { lb } = pintar() || {};
+    if (!lb) return;
+    O.ligarFicheiros(lb, l0);   // uma vez: os cliques encontram o ficheiro pelo caminho, seja qual for a ordem
     O.preencherMiniaturas(lb);
   }
 

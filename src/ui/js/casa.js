@@ -184,7 +184,7 @@
       case 'ficheiros':
         return `<div class="cartao vidro fich-mod" data-abrir="ficheiros" role="button" tabindex="0" aria-label="Abrir o explorador de ficheiros">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;align-items:center;gap:12px"><span class="icone" style="width:44px;height:44px;border-radius:14px">${O.ic.pasta({ s: 22, c: 'var(--acento)' })}</span><span class="tit" style="font-size:22px">Ficheiros</span></span><span class="pilula" data-livre>…</span></div>
-          ${t === 'P' || t === 'M' ? '' : '<div class="lista-mod" data-recentes style="flex:1"></div>'}</div>`;
+          ${t === 'P' || t === 'M' ? '' : '<div class="rec-icones" data-recentes></div>'}</div>`;
       case 'projetos': {
         const projs = S.projetos.filter(p => p.espaco === S.espacoAtual);
         const max = t === 'G' || t === 'A' ? 6 : 2;
@@ -227,8 +227,10 @@
     if (nota) nota.oninput = O.debounce(() => O.api.call('nota:guardar', O.S.espacoAtual, nota.value), 500);
     if (O.$('[data-meteo]', box)) O.api.call('meteo').then(m => { const el = O.$('[data-meteo-t]'); if (el) el.textContent = m ? `${m.temp}°` : '—'; });
     const rec = O.$('[data-recentes]', box);
-    if (rec) O.api.call('files:recent', { limit: 4 }).then(l => {
-      rec.innerHTML = l.length ? l.map(f => `<button data-ficheiro="${esc(f.path)}" title="${esc(f.onde)}">${esc(f.nome)}</button>`).join('') : '<span class="sub">Os ficheiros que abrires aparecem aqui.</span>';
+    // os ficheiros abertos há pouco, em ícones (com pré-visualização quando há)
+    if (rec) O.api.call('files:recent', { limit: 10 }).then(l => {
+      rec.innerHTML = l.length ? l.map(f => `<button class="rec-ic" data-ficheiro="${esc(f.path)}" title="${esc(f.nome)} · ${esc(f.onde)}">${O.ext(f).replace('class="ext', 'class="ext grande')}<span class="n">${esc(f.nome)}</span></button>`).join('') : '<span class="sub">Os ficheiros que abrires aparecem aqui.</span>';
+      O.preencherMiniaturas(rec);
     });
     if (O.$('[data-livre]', box)) O.api.call('space:state').then(s => { const el = O.$('[data-livre]'); if (el && s) el.textContent = O.gb(s.disk.livre) + ' GB livres'; });
   }
