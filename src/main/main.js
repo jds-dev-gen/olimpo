@@ -420,6 +420,7 @@ async function miniaturaMac(p, size) {
 /* Nome da app do Mac de um planeta/app do Olimpo (para o ecrã dividido). */
 function nomeMac(id) {
   if (id === 'zeus') return zeusApp() ? 'Zeus' : null;
+  if (String(id).startsWith('aberta:')) return id.slice(7);
   const a = store.get().apps[id];
   if (a && a.tipo === 'mac') return a.nome;
   const inst = apps.installed().find(x => x.id === id);
@@ -775,6 +776,8 @@ function setupIPC() {
       }
     }
     if (id === 'olimpo') { showMain({ casa: true }); return; }
+    // app aberta no Mac que não está no espaço: traz para a frente
+    if (id.startsWith('aberta:')) { try { await P.run('/usr/bin/open', ['-a', id.slice(7)]); } catch (e) { log('universo: ' + id + ': ' + (e.message || e)); } return; }
     // documento aberto: volta à janela dele, na app onde está aberto
     if (id.startsWith('ficheiro:')) {
       const p = id.slice(9);

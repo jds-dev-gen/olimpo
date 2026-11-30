@@ -162,13 +162,24 @@ class Universo {
         id, nome: a.nome, tipo, mark: (a.nome || '?')[0].toUpperCase(), caminho,
         cor: corDe(a.nome),
         aberta: tipo === 'mac' ? run.names.includes(nomeMac) : false,
-        frente: tipo === 'mac' && frente === nomeMac
+        frente: tipo === 'mac' && frente === nomeMac,
+        nomeMac
       }, extra));
     };
     juntar('zeus', { cor: '#7cc8f5', glifo: 'zeus' });
     juntar('apolo', { cor: '#f5c77c', glifo: 'apolo' });
     juntar('ficheiros', { cor: '#9fd58a', glifo: 'pasta' });
-    for (const id of e.apps) if (!['zeus', 'apolo', 'ficheiros'].includes(id) && planetas.length < 8) juntar(id);
+    const MAX = 3 + 12;   // Zeus, Apolo e Ficheiros por dentro; até 12 por fora
+    for (const id of e.apps) if (!['zeus', 'apolo', 'ficheiros'].includes(id) && planetas.length < 3 + 9) juntar(id);
+    // todas as outras apps abertas no Mac (fora do espaço), as usadas há menos tempo primeiro
+    const ja = new Set(planetas.map(p => p.nomeMac).filter(Boolean));
+    const ordem = n => { const k = this.historico.indexOf(n); return k < 0 ? 99 : k; };
+    const extras = (run.names || []).filter(n => n && !ja.has(n) && !['Olimpo', 'Electron'].includes(n)).sort((a, b) => ordem(a) - ordem(b) || a.localeCompare(b, 'pt'));
+    for (const n of extras) {
+      if (planetas.length >= MAX) break;
+      const inst = this.apps.installed().find(a => a.nome === n);
+      planetas.push({ id: 'aberta:' + n, nome: n, tipo: 'mac', mark: n[0].toUpperCase(), caminho: inst ? inst.caminho : null, cor: corDe(n), aberta: true, frente: frente === n, nomeMac: n, extra: true });
+    }
     // ícones das apps do Mac (lidos à parte e guardados em disco; ver apps.icon)
     await Promise.all(planetas.map(async p => { if (p.caminho && !p.glifo) p.icone = await this.apps.icon(require('electron').app, p.caminho).catch(() => ''); }));
     const anterior = this.historico[1] || null;

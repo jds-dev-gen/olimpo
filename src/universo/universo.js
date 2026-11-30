@@ -11,7 +11,12 @@
   const ANG = [-90, -45, 0, 45, 90, 135, 180, 225];
   const ORB_IN = 86, ORB_EXT = 150, ORB_FICH = 186, MORTO = 24;
   // documentos: entre as direções das apps (22,5°); se forem mais de 8, espalhados por igual
-  const angF = (i, n) => (n <= 8 ? ANG[i] + 22.5 : -90 + 22.5 + i * 360 / n);
+  /*
+   * Direções: Zeus, Apolo e Ficheiros por dentro (-90°, -45°, 0°). Por fora, até 5 apps ficam nas direções de
+   * sempre (45° a 225°); com mais (as apps abertas fora do espaço), espalham-se por toda a volta.
+   */
+  const angPlaneta = (i, n) => { const nOut = Math.max(0, n - 3); return i < 3 || nOut <= 5 ? ANG[i] : 45 + (i - 3) * 360 / nOut; };
+  const angF = (i, n) => { const nOut = Math.max(0, ((st.dados && st.dados.planetas) || []).length - 3); return nOut <= 5 && n <= 8 ? ANG[i] + 22.5 : -90 + 360 / n / 2 + i * 360 / n; };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const GLIFO = {
     zeus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
@@ -90,16 +95,18 @@
       <div class="orbita" style="left:${-ORB_IN}px;top:${-ORB_IN}px;width:${ORB_IN * 2}px;height:${ORB_IN * 2}px"></div>
       <div class="orbita ext" style="left:${-ORB_EXT}px;top:${-ORB_EXT}px;width:${ORB_EXT * 2}px;height:${ORB_EXT * 2}px"></div>
       <div class="cometa" id="cometa"></div>`;
+    const nOut = Math.max(0, m.planetas.length - 3);
+    roda.classList.toggle('cheio', nOut > 10);   // muitas apps: os nomes de fora só aparecem ao apontar
     m.planetas.forEach((p, i) => {
-      const interior = i < 3, r = interior ? ORB_IN : ORB_EXT, d = interior ? 48 : 42;
-      const rad = ANG[i] * Math.PI / 180, x = Math.round(Math.cos(rad) * r), y = Math.round(Math.sin(rad) * r);
+      const interior = i < 3, r = interior ? ORB_IN : ORB_EXT, d = interior ? 48 : nOut > 8 ? 36 : 42;
+      const rad = angPlaneta(i, m.planetas.length) * Math.PI / 180, x = Math.round(Math.cos(rad) * r), y = Math.round(Math.sin(rad) * r);
       const cara = p.glifo ? GLIFO[p.glifo] : p.icone ? `<img src="${p.icone}" alt="">` : esc(p.mark);
-      html += `<div class="planeta ${i === 0 ? 'anel' : ''} ${p.frente ? 'frente' : ''}" data-i="${i}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--d:${d}px;--c:${p.cor};--i:${i}">
+      html += `<div class="planeta ${i === 0 ? 'anel' : ''} ${interior ? 'interior' : ''} ${p.extra ? 'extra' : ''} ${p.frente ? 'frente' : ''}" data-i="${i}" title="${esc(p.nome)}${p.extra ? ' · aberta, fora deste espaço' : ''}" style="left:${x}px;top:${y}px;--x:${x}px;--y:${y}px;--d:${d}px;--c:${p.cor};--i:${i}">
         <span class="ic">${cara}</span>${p.aberta ? '<span class="lua" title="Aberta"></span>' : ''}<span class="nm">${esc(p.nome)}</span></div>`;
     });
     html += `<div class="sol" data-sol>${SOL}OLIMPO</div><div class="ficheiros">${ficheirosHTML(m.ficheiros || [])}</div>`;
     const dica = st.modo === 'manter' ? 'empurra para a app e larga ⌥ (ou clica)' : st.modo === 'toque' ? 'aponta e clica, ou toca ⌥ · setas e Enter · Esc fecha' : 'clica na app · Esc fecha';
-    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}<br><span class="dica-div">com ⇧: lado a lado com a app atual</span>${m.semAcesso ? '<br><span class="aviso-doc">documentos abertos: falta a autorização de Acessibilidade</span>' : ''}</div>`;
+    html += `<div class="legenda" style="top:${(m.ficheiros || []).length ? ORB_FICH + 30 : m.planetas.length > 8 ? ORB_EXT + 56 : ORB_EXT + 40}px">espaço <b>${esc(m.espaco)}</b>${m.espacos > 1 ? ' · roda do rato muda' : ''}<br>${dica}<br><span class="dica-div">com ⇧: lado a lado com a app atual</span>${m.semAcesso ? '<br><span class="aviso-doc">documentos abertos: falta a autorização de Acessibilidade</span>' : ''}</div>`;
     roda.innerHTML = html;
     apontar();
   }
@@ -130,11 +137,20 @@
       for (let i = 0; i < nf; i++) { const diff = Math.abs(((a - angF(i, nf)) % 360 + 540) % 360 - 180); if (diff < bestDiff) { bestDiff = diff; best = i; } }
       alvo = best >= 0 && bestDiff <= Math.max(14, 180 / nf) ? 'f' + best : null;
     } else {
-      // o planeta cuja direção está mais perto da do rato
+      // o planeta cuja direção está mais perto da do rato, na órbita onde o rato está (a de dentro ou a de fora)
       const a = Math.atan2(dy, dx) * 180 / Math.PI;
-      let best = -1, bestDiff = 999;
-      for (let i = 0; i < n; i++) { let diff = Math.abs(((a - ANG[i]) % 360 + 540) % 360 - 180); if (diff < bestDiff) { bestDiff = diff; best = i; } }
-      alvo = best >= 0 && bestDiff <= 30 ? best : (d < 60 ? 'sol' : null);
+      const nOut = Math.max(0, n - 3);
+      const melhor = (idx, tol) => {
+        let best = -1, bestDiff = 999;
+        for (const i of idx) { const diff = Math.abs(((a - angPlaneta(i, n)) % 360 + 540) % 360 - 180); if (diff < bestDiff) { bestDiff = diff; best = i; } }
+        return best >= 0 && bestDiff <= tol ? best : null;
+      };
+      const dentro = [0, 1, 2].filter(i => i < n), fora = Array.from({ length: nOut }, (_, k) => k + 3);
+      const tolFora = nOut > 5 ? Math.max(12, 180 / nOut) : 30;
+      // com poucas apps (direções de sempre) a distância não importa; com muitas, conta a órbita
+      let r = nOut <= 5 ? melhor(dentro.concat(fora), 30)
+        : d < (ORB_IN + ORB_EXT) / 2 ? (melhor(dentro, 30) ?? melhor(fora, tolFora)) : (melhor(fora, tolFora) ?? melhor(dentro, 30));
+      alvo = r != null ? r : (d < 60 ? 'sol' : null);
     }
     st.alvo = alvo;
     pintarAlvo(alvo);
@@ -146,7 +162,7 @@
     const c = document.getElementById('cometa');
     if (!c) return;
     const nf = (st.dados.ficheiros || []).length;
-    if (typeof alvo === 'number') { const r = (alvo < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = ANG[alvo] * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; }
+    if (typeof alvo === 'number') { const r = (alvo < 3 ? ORB_IN - 24 : ORB_EXT - 21), rad = angPlaneta(alvo, st.dados.planetas.length) * Math.PI / 180; c.style.width = r + 'px'; c.style.transform = `rotate(${rad}rad)`; }
     else if (typeof alvo === 'string' && alvo[0] === 'f') { const rad = angF(+alvo.slice(1), nf) * Math.PI / 180; c.style.width = (ORB_FICH - 16) + 'px'; c.style.transform = `rotate(${rad}rad)`; }
     else c.style.width = '0px';
   }
